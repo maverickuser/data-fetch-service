@@ -13,7 +13,10 @@ import (
 )
 
 func TestGuardedClientRedirectAndDialPolicy(t *testing.T) {
-	client := GuardedClient(resolverStub{addresses: []netip.Addr{netip.MustParseAddr("8.8.8.8")}}, &dialerStub{})
+	client, err := GuardedClient(resolverStub{addresses: []netip.Addr{netip.MustParseAddr("8.8.8.8")}}, &dialerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	transport := client.Transport.(*http.Transport)
 	if transport.Proxy != nil || !transport.DisableCompression {
 		t.Fatal("unsafe transport")

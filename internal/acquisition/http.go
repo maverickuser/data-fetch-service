@@ -3,6 +3,7 @@ package acquisition
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -46,9 +47,20 @@ func publicAddress(address netip.Addr) bool {
 	return true
 }
 
-// GuardedClient disables proxy/compression shortcuts and validates every redirect and dial.
-func GuardedClient(resolver Resolver, dialer Dialer) *http.Client {
-	transport := &http.Transport{Proxy: nil, DisableCompression: true, ForceAttemptHTTP2: true, MaxIdleConns: 20, MaxIdleConnsPerHost: 3, IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
+// GuardedClient disables proxy/compression shortcuts and validates every redirect and dial. It verifies
+// source TLS against the system roots plus the embedded source intermediate (decision 0004), and fails
+// closed, returning no client, when the system roots cannot be loaded.
+func GuardedClient(resolver Resolver, dialer Dialer) (*http.Client, error) {
+	roots, err := sourceRootCAs(x509.SystemCertPool, sourceIntermediatesPEM)
+	if err != nil {
+		return nil, fmt.Errorf("source trust roots: %w", err)
+	}
+	return guardedClient(resolver, dialer, roots), nil
+}
+
+// guardedClient builds the guarded source client that verifies server certificates against roots only.
+func guardedClient(resolver Resolver, dialer Dialer, roots *x509.CertPool) *http.Client {
+	transport := &http.Transport{Proxy: nil, DisableCompression: true, ForceAttemptHTTP2: true, MaxIdleConns: 20, MaxIdleConnsPerHost: 3, IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second, TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}}
 	transport.DialContext = func(ctx context.Context, network, target string) (net.Conn, error) {
 		return guardedDial(ctx, resolver, dialer, network, target)
 	}

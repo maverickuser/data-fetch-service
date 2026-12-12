@@ -101,7 +101,11 @@ func Start(ctx context.Context, kind string, d Dependencies) error {
 		}
 		limits := acquisition.ConfiguredLimits(cfg.Defaults)
 		artifactClient := s3.NewFromConfig(awsCfg)
-		fetcher := &acquisition.Fetcher{Client: acquisition.GuardedClient(net.DefaultResolver, &net.Dialer{Timeout: 10 * time.Second}), Storage: &storage.Multipart{Client: artifactClient, Bucket: artifactBucket, MaxBytes: cfg.Defaults.MaxExtractedBytes}, Recorder: acquisition.StateRecorder{Store: store}, Budget: acquisition.NewBudget(cfg.Defaults.MaxTempBytes), Limits: limits, TempRoot: "/tmp", Now: time.Now}
+		sourceClient, err := acquisition.GuardedClient(net.DefaultResolver, &net.Dialer{Timeout: 10 * time.Second})
+		if err != nil {
+			return err
+		}
+		fetcher := &acquisition.Fetcher{Client: sourceClient, Storage: &storage.Multipart{Client: artifactClient, Bucket: artifactBucket, MaxBytes: cfg.Defaults.MaxExtractedBytes}, Recorder: acquisition.StateRecorder{Store: store}, Budget: acquisition.NewBudget(cfg.Defaults.MaxTempBytes), Limits: limits, TempRoot: "/tmp", Now: time.Now}
 		worker := &pull.Service{Repository: store, Coordinator: coordinator, ManifestStorage: fetcher.Storage, ArtifactReader: &storage.Reader{Client: artifactClient, Bucket: artifactBucket, MaxBytes: 2 << 20}, Publisher: publisher, ArtifactBucket: artifactBucket, Now: time.Now, FetcherForSnapshot: func(defaults config.Defaults) pull.Fetcher {
 			return pinnedPullFetcher(fetcher, artifactClient, artifactBucket, defaults)
 		}}

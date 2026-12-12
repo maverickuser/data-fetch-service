@@ -72,6 +72,20 @@ Dir[File.join(root, 'infra/service/*.tf')].each do |file|
   end
 end
 
+# NSDL omits its intermediate CA (decision 0004): only its probe trusts the system store plus the shipped copy.
+nsdl_pem = 'internal/acquisition/certs/geotrust-g5-tls-rsa4096-sha384-2022-ca1.pem'
+abort "#{nsdl_pem} is missing" unless File.file?(File.join(root, nsdl_pem))
+sources = Array(jobs.fetch('preflight')['steps']).find { |step| step['name'] == 'Check source endpoints' }
+abort 'preflight must check the source endpoints' unless sources
+source_lines = sources['run'].to_s.lines
+nsdl_curl = source_lines.select { |line| line.include?('curl') && line.include?('indiabondinfo.nsdl.com') }
+bse_curl = source_lines.select { |line| line.include?('curl') && line.include?('bseindia.com') }
+unless source_lines.any? { |line| line.include?('cat /etc/ssl/certs/ca-certificates.crt') && line.include?(nsdl_pem) && line.include?('> "$nsdl_ca"') } &&
+       nsdl_curl.size == 1 && nsdl_curl.first.include?('--cacert "$nsdl_ca"')
+  abort "the NSDL probe must use --cacert with the runner's store plus #{nsdl_pem}"
+end
+abort 'the BSE probe must use the default trust store' unless bse_curl.size == 1 && !bse_curl.first.include?('--cacert')
+
 [release, integration, destroy].each do |workflow|
   workflow.fetch('jobs').each do |job_name, job|
     Array(job['steps']).each do |step|
