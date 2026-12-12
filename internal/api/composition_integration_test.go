@@ -243,7 +243,7 @@ func TestHTTPCompositionLinkedRunLogsRootCorrelation(t *testing.T) {
 		t.Fatal(response.Code, response.Body.String())
 	}
 	var logs bytes.Buffer
-	adapter := Lambda{Handler: h.Routes(), Snapshots: state.New(objects), Telemetry: &telemetry.JSON{Output: &logs}}
+	adapter := Lambda{Handler: h.Routes(), Snapshots: fixtureClockSnapshots{store: state.New(objects), now: objects.now}, Telemetry: &telemetry.JSON{Output: &logs}}
 	for _, run := range []string{"root", "child"} {
 		event := lambdaevents.APIGatewayV2HTTPRequest{RawPath: "/v1/runs/" + run}
 		event.RequestContext.HTTP.Method = http.MethodGet
@@ -548,6 +548,18 @@ func TestHTTPCompositionDeliveryRetryRejectsCorruptEvidence(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fixtureClockSnapshots evaluates snapshot retention at the fixture clock.
+// telemetry.Correlation passes the wall clock, while the fixtures are stamped
+// with a fixed date; without this the snapshots read as expired 30 days after it.
+type fixtureClockSnapshots struct {
+	store *state.Store
+	now   time.Time
+}
+
+func (r fixtureClockSnapshots) Read(ctx context.Context, key string, _ time.Time) (state.Object, error) {
+	return r.store.Read(ctx, key, r.now)
 }
 
 type integrationObjects struct {

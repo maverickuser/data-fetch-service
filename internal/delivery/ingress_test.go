@@ -21,15 +21,17 @@ func (f runnerFunc) Run(ctx context.Context, run, token string, deadline time.Ti
 }
 
 func TestIngressPartialBatchAndRejectEvidence(t *testing.T) {
-	ctx, cancel := context.WithDeadline(context.Background(), fixedTime.Add(24*time.Hour))
+	// The Lambda deadline is relative to the wall clock: a fixed-date deadline would
+	// already have passed, cancelling the context before the batch is handled.
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(time.Hour))
 	defer cancel()
 	repo := &memoryRepository{objects: map[string][]byte{}}
 	var logs bytes.Buffer
 	calls := 0
-	ingress := Ingress{Store: repo, Telemetry: &telemetry.JSON{Output: &logs}, NewToken: func() string { return "token" }, Runner: runnerFunc(func(_ context.Context, run, token string, deadline time.Time) error {
+	ingress := Ingress{Store: repo, Telemetry: &telemetry.JSON{Output: &logs}, NewToken: func() string { return "token" }, Runner: runnerFunc(func(runCtx context.Context, run, token string, deadline time.Time) error {
 		calls++
-		if run != "run_1" || token != "token" || deadline.IsZero() {
-			t.Fatal(run, token, deadline)
+		if run != "run_1" || token != "token" || deadline.IsZero() || runCtx.Err() != nil {
+			t.Fatal(run, token, deadline, runCtx.Err())
 		}
 		if calls == 1 {
 			return errors.New("temporary")
