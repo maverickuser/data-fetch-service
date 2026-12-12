@@ -102,7 +102,10 @@ jobs:
           agent=$(yq -r '.defaults.source_user_agent' config/events.yaml)
           # Any HTTP response proves the BSE host is reachable; a day's file may legitimately be missing.
           curl --silent --show-error --output /dev/null --user-agent "$agent" --connect-timeout 10 --max-time 20 https://www.bseindia.com/download/BhavCopy/Debt/
-          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --user-agent "$agent" --connect-timeout 10 --max-time 20 "https://www.indiabondinfo.nsdl.com/bds-service/v1/public/isins?isin=${SMOKE_NSDL_ISIN}")
+          # NSDL omits its intermediate CA. Trust the runner's store plus the pinned copy the service ships (decision 0004).
+          nsdl_ca="$RUNNER_TEMP/nsdl-ca-bundle.pem"
+          cat /etc/ssl/certs/ca-certificates.crt internal/acquisition/certs/geotrust-g5-tls-rsa4096-sha384-2022-ca1.pem > "$nsdl_ca"
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --cacert "$nsdl_ca" --user-agent "$agent" --connect-timeout 10 --max-time 20 "https://www.indiabondinfo.nsdl.com/bds-service/v1/public/isins?isin=${SMOKE_NSDL_ISIN}")
           if [ "$status" != 200 ]; then echo "::error::NSDL returned HTTP $status for smoke ISIN $SMOKE_NSDL_ISIN"; exit 1; fi
 
   aws-integration:
