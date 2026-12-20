@@ -295,10 +295,11 @@ type jobReturn struct {
 func (s *Service) group(groupCtx, recordCtx context.Context, snapshot events.Snapshot) ([]acquisition.Result, error) {
 	ctx, cancel := context.WithCancel(groupCtx)
 	defer cancel()
-	parallel := snapshot.Config.Defaults.PullConcurrency
+	defaults := snapshot.Config.EventDefaults(snapshot.Event.EventType)
+	parallel := defaults.PullConcurrency
 	fetcher := s.Fetcher
 	if s.FetcherForSnapshot != nil {
-		fetcher = s.FetcherForSnapshot(snapshot.Config.Defaults)
+		fetcher = s.FetcherForSnapshot(defaults)
 	}
 	if fetcher == nil {
 		return nil, fmt.Errorf("snapshot fetcher missing")

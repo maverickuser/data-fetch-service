@@ -609,3 +609,51 @@ func TestPullRecoversPersistedSameTokenClaim(t *testing.T) {
 		t.Fatal(current, err)
 	}
 }
+
+// Decision 0005: a run uses its own event's limits, pinned in the admitted snapshot.
+func TestPullUsesTheEventsLimits(t *testing.T) {
+	service, objects, _, _, _, results := serviceFixture(t, "nsdl-bond-data", false, "")
+	object := objects.items["runs/run/snapshot.json"]
+	var snapshot events.Snapshot
+	if err := json.Unmarshal(object.Data, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	for i := range snapshot.Config.Events {
+		snapshot.Config.Events[i].Limits = &config.EventLimits{PullConcurrency: 1, ContentTypeRetrySeconds: 45}
+	}
+	object.Data, _ = json.Marshal(snapshot)
+	objects.items["runs/run/snapshot.json"] = object
+	want := snapshot.Config.EventDefaults("nsdl-bond-data")
+	var running, most int32
+	var mu sync.Mutex
+	service.Fetcher = nil
+	service.FetcherForSnapshot = func(got config.Defaults) Fetcher {
+		if got != want || got.PullConcurrency != 1 {
+			t.Fatal("event limits not applied", got)
+		}
+		return fetchFunc(func(_ context.Context, _ string, job config.ResolvedJob) (acquisition.Result, error) {
+			mu.Lock()
+			running++
+			if running > most {
+				most = running
+			}
+			mu.Unlock()
+			time.Sleep(time.Millisecond)
+			mu.Lock()
+			running--
+			mu.Unlock()
+			for _, result := range results {
+				if result.JobID == job.ID {
+					return result, nil
+				}
+			}
+			return results[0], nil
+		})
+	}
+	if err := service.Run(context.Background(), "run", "worker", service.Now().Add(15*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if most != 1 {
+		t.Fatal("NSDL jobs ran in parallel", most)
+	}
+}

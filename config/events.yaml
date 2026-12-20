@@ -64,6 +64,11 @@ events:
         pattern: '^[A-Z0-9]{12}$'
     schedule:
       enabled: false
+    # NSDL's bot protection answers a burst of requests with an HTML page; one file at a
+    # time, and a page retried after 45 seconds, keep runs under it (decision 0005).
+    limits:
+      pull_concurrency: 1
+      content_type_retry_seconds: 45
     jobs:
       - id: isin-details
         request: {method: GET, url_template: 'https://www.indiabondinfo.nsdl.com/bds-service/v1/public/isins?isin={isin_code}'}

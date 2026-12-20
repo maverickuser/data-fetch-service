@@ -95,10 +95,31 @@ func TestResponseMediaAndBackoff(t *testing.T) {
 		format, media string
 		valid         bool
 	}{{"zip", "application/zip", true}, {"zip", "application/x-zip-compressed", true}, {"json", "application/problem+json", true}, {"json", "", false}, {"xml", "application/octet-stream", false}, {"csv", "application/octet-stream", true}} {
-		err := checkRepresentation(&http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {test.media}}}, test.format)
+		err := checkRepresentation(&http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {test.media}}}, test.format, 0)
 		if (err == nil) != test.valid {
 			t.Fatal(test, err)
 		}
+	}
+	// Decision 0005: a wrong media type is final, unless the event retries it after a wait
+	page := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}}
+	for _, test := range []struct {
+		retry     time.Duration
+		retryable bool
+	}{{0, false}, {45 * time.Second, true}} {
+		var failure *Failure
+		if err := checkRepresentation(page, "json", test.retry); !errors.As(err, &failure) || failure.Code != "SOURCE_CONTENT_TYPE" || failure.Retryable != test.retryable || failure.RetryAfter != test.retry {
+			t.Fatal(test, err)
+		}
+	}
+	for _, media := range []string{"image/png", ""} {
+		var other *Failure
+		if err := checkRepresentation(&http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {media}}}, "json", time.Minute); !errors.As(err, &other) || !other.Retryable || other.RetryAfter != time.Minute {
+			t.Fatal("a wrong or missing media type must be retried when opted in", media, err)
+		}
+	}
+	var format *Failure
+	if err := checkRepresentation(page, "xml", time.Minute); !errors.As(err, &format) || format.Code != "SOURCE_FORMAT" || format.Retryable {
+		t.Fatal("a configuration format error is never retried", err)
 	}
 	for _, test := range []struct {
 		value string
