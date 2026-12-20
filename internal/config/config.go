@@ -46,6 +46,41 @@ type Defaults struct {
 	MaxTempBytes            int64 `yaml:"max_temp_bytes" json:"max_temp_bytes"`
 	// SourceUserAgent is sent on every source request; BSE and NSDL reject Go's default.
 	SourceUserAgent string `yaml:"source_user_agent" json:"source_user_agent"`
+	// HTMLRetrySeconds, when positive, makes an HTML page where a data file was expected a
+	// retryable source failure, retried no sooner than this (decision 0005). Zero keeps it final.
+	HTMLRetrySeconds int `yaml:"html_retry_seconds,omitempty" json:"html_retry_seconds,omitempty"`
+}
+
+// EventLimits overrides the pacing defaults for one event's runs (decision 0005).
+type EventLimits struct {
+	// PullConcurrency caps the event's jobs downloaded at once; zero keeps the default.
+	PullConcurrency int `yaml:"pull_concurrency,omitempty" json:"pull_concurrency,omitempty"`
+	// HTMLRetrySeconds overrides defaults.html_retry_seconds; zero keeps the default.
+	HTMLRetrySeconds int `yaml:"html_retry_seconds,omitempty" json:"html_retry_seconds,omitempty"`
+}
+
+// maxEventPullConcurrency and maxHTMLRetrySeconds bound the pacing settings.
+const (
+	maxEventPullConcurrency = 10
+	maxHTMLRetrySeconds     = 300
+)
+
+// EventDefaults returns the defaults a run of eventID uses: the shared defaults with that
+// event's limits applied. An unknown event gets the shared defaults.
+func (c Config) EventDefaults(eventID string) Defaults {
+	defaults := c.Defaults
+	for _, event := range c.Events {
+		if event.ID != eventID || event.Limits == nil {
+			continue
+		}
+		if event.Limits.PullConcurrency > 0 {
+			defaults.PullConcurrency = event.Limits.PullConcurrency
+		}
+		if event.Limits.HTMLRetrySeconds > 0 {
+			defaults.HTMLRetrySeconds = event.Limits.HTMLRetrySeconds
+		}
+	}
+	return defaults
 }
 
 // Processor configures the IAM-protected API Gateway admission endpoint.
@@ -64,6 +99,7 @@ type EventDef struct {
 	Timezone    string              `yaml:"timezone" json:"timezone"`
 	Inputs      map[string]InputDef `yaml:"inputs" json:"inputs"`
 	Schedule    *Schedule           `yaml:"schedule,omitempty" json:"schedule,omitempty"`
+	Limits      *EventLimits        `yaml:"limits,omitempty" json:"limits,omitempty"`
 	Jobs        []Job               `yaml:"jobs" json:"jobs"`
 }
 
@@ -204,6 +240,9 @@ func (c Config) Validate() error {
 	if c.Defaults.MaxDownloadBytes < 1 || c.Defaults.MaxExtractedBytes < 1 || c.Defaults.MaxZipEntries < 1 || c.Defaults.MaxCompressionRatio < 1 || c.Defaults.MaxValidationTokenBytes < 1 {
 		return errors.New("resource limits must be positive")
 	}
+	if c.Defaults.HTMLRetrySeconds < 0 || c.Defaults.HTMLRetrySeconds > maxHTMLRetrySeconds {
+		return errors.New("defaults.html_retry_seconds must be 0-300")
+	}
 	if !validUserAgent(c.Defaults.SourceUserAgent) {
 		return errors.New("defaults.source_user_agent must be 1-256 printable ASCII characters")
 	}
@@ -224,6 +263,9 @@ func (c Config) Validate() error {
 		}
 		if !strings.HasPrefix(event.DatasetType, "urn:bond-platform:dataset:") {
 			return fmt.Errorf("event %s has invalid dataset_type", event.ID)
+		}
+		if limits := event.Limits; limits != nil && (limits.PullConcurrency < 0 || limits.PullConcurrency > maxEventPullConcurrency || limits.HTMLRetrySeconds < 0 || limits.HTMLRetrySeconds > maxHTMLRetrySeconds) {
+			return fmt.Errorf("event %s limits: pull_concurrency must be 0-10 and html_retry_seconds 0-300", event.ID)
 		}
 		if event.Timezone == "" || len(event.Jobs) == 0 {
 			return fmt.Errorf("event %s requires timezone and jobs", event.ID)

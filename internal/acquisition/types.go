@@ -12,6 +12,8 @@ type Limits struct {
 	MaxZipEntries, MaxCompressionRatio, MaxJSONDepth, MaxAttempts           int
 	RequestTimeout                                                          time.Duration
 	UserAgent                                                               string
+	// HTMLRetryAfter, when positive, retries an HTML page served for a data file no sooner than this.
+	HTMLRetryAfter time.Duration
 }
 
 // Artifact describes a completely uploaded object and the hash of its unchanged bytes.

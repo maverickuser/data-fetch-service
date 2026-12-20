@@ -82,7 +82,7 @@ func DownloadSource(ctx context.Context, client HTTPClient, budget *Budget, limi
 			return nil, status, err
 		}
 	}
-	if err := checkRepresentation(response, format); err != nil {
+	if err := checkRepresentation(response, format, limits.HTMLRetryAfter); err != nil {
 		return nil, status, err
 	}
 	reservation := response.ContentLength
@@ -184,7 +184,9 @@ func checkStatus(response *http.Response, now time.Time) error {
 }
 
 // checkRepresentation rejects encoded or wrongly typed documents before allocating temporary storage.
-func checkRepresentation(response *http.Response, format string) error {
+// An HTML page where a data file was expected is what a source's bot protection serves to a burst
+// of requests; with htmlRetry positive it is retried no sooner than htmlRetry (decision 0005).
+func checkRepresentation(response *http.Response, format string, htmlRetry time.Duration) error {
 	encoding := strings.TrimSpace(response.Header.Get("Content-Encoding"))
 	if encoding != "" && !strings.EqualFold(encoding, "identity") {
 		return &Failure{Code: "SOURCE_ENCODING"}
@@ -205,6 +207,9 @@ func checkRepresentation(response *http.Response, format string) error {
 		return &Failure{Code: "SOURCE_FORMAT"}
 	}
 	if !allowed {
+		if media == "text/html" && htmlRetry > 0 {
+			return &Failure{Code: "SOURCE_CONTENT_TYPE", Retryable: true, RetryAfter: htmlRetry}
+		}
 		return &Failure{Code: "SOURCE_CONTENT_TYPE"}
 	}
 	return nil

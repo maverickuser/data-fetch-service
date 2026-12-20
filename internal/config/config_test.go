@@ -50,6 +50,11 @@ func TestInvalidConfiguration(t *testing.T) {
 		"user agent":        func(c *Config) { c.Defaults.SourceUserAgent = "" },
 		"agent control":     func(c *Config) { c.Defaults.SourceUserAgent = "agent\r\nX-Injected: 1" },
 		"agent length":      func(c *Config) { c.Defaults.SourceUserAgent = strings.Repeat("a", 257) },
+		"html retry":        func(c *Config) { c.Defaults.HTMLRetrySeconds = -1 },
+		"html retry long":   func(c *Config) { c.Defaults.HTMLRetrySeconds = 301 },
+		"event concurrency": func(c *Config) { c.Events[1].Limits = &EventLimits{PullConcurrency: 11} },
+		"event negative":    func(c *Config) { c.Events[1].Limits = &EventLimits{PullConcurrency: -1} },
+		"event html retry":  func(c *Config) { c.Events[1].Limits = &EventLimits{HTMLRetrySeconds: 301} },
 		"processor timeout": func(c *Config) { c.Processor.RequestTimeoutSeconds = 0 },
 		"processor URL":     func(c *Config) { c.Processor.URL = "http://example.org" },
 		"duplicate event":   func(c *Config) { c.Events = append(c.Events, c.Events[0]) },
@@ -141,5 +146,25 @@ func TestResolveRejectsUnsafeInputs(t *testing.T) {
 	e.Enabled = false
 	if _, _, err := e.Resolve(time.Now(), nil); err == nil {
 		t.Fatal("disabled event")
+	}
+}
+
+// Decision 0005: NSDL runs one file at a time and retries an HTML page after 45 seconds; BSE keeps
+// the shared defaults, so a missing BSE file stays a final failure.
+func TestEventDefaultsApplyEachEventsLimits(t *testing.T) {
+	c := production(t)
+	nsdl := c.EventDefaults("nsdl-bond-data")
+	if nsdl.PullConcurrency != 1 || nsdl.HTMLRetrySeconds != 45 {
+		t.Fatal("NSDL limits not applied", nsdl.PullConcurrency, nsdl.HTMLRetrySeconds)
+	}
+	if bse := c.EventDefaults("daily-bhavcopy"); bse != c.Defaults || bse.HTMLRetrySeconds != 0 {
+		t.Fatal("BSE must keep the shared defaults", bse)
+	}
+	if unknown := c.EventDefaults("missing"); unknown != c.Defaults {
+		t.Fatal("unknown event must get the shared defaults")
+	}
+	c.Events[1].Limits = &EventLimits{HTMLRetrySeconds: 10}
+	if partial := c.EventDefaults("nsdl-bond-data"); partial.PullConcurrency != c.Defaults.PullConcurrency || partial.HTMLRetrySeconds != 10 {
+		t.Fatal("an unset limit must keep the default", partial)
 	}
 }

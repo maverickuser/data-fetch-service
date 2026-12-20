@@ -225,6 +225,7 @@ defaults:
   max_compression_ratio: 100
   max_validation_token_bytes: 1048576  # bound individual field/string buffering
   source_user_agent: 'Mozilla/5.0 (Windows NT 10.0; ...) Chrome/130.0.0.0 Safari/537.36'  # see decision 0003
+  html_retry_seconds: 0                # >0: an HTML page for a data file is retried after this wait (decision 0005)
 processor:
   enabled: false
   url: "https://processor.example.invalid/v1/event-ingestions"
@@ -352,6 +353,8 @@ Agreed: keep the processor URL configurable through `processor.url` in the versi
 The BSE download URL is repository-managed configuration: combine `request.url_template` with `file_name`, rendered from the resolved `run_date`. Use the scheduled occurrence's Asia/Kolkata date, not the worker's current date; manual runs can supply a historical `run_date`. The agreed source pattern is `https://www.bseindia.com/download/BhavCopy/Debt/DEBTBHAVCOPY{run_date:ddMMyyyy}.zip`. For 21 September 2026 this resolves to `DEBTBHAVCOPY21092026.zip`. Preserve the archive filename in S3; prefix the extracted CSV filename with the event's `exchangeName`.
 
 The supplied 21 September archive was downloaded and inspected: it contains `fgroup21092026.csv`, `icdm21092026.csv`, and `wdm21092026.csv`. Agreed selection: extract only `fgroup{run_date:ddMMyyyy}.csv`, using the same resolved run date as the archive URL. Store it as `{exchangeName}_fgroup{run_date:ddMMyyyy}.csv`, taking `exchangeName` from the event inputs and preserving its case. The BSE event manifest contains exactly one processing file entry, referencing the extracted fgroup CSV; exclude the archive, icdm, and wdm files from processing inputs. If the exact fgroup member is missing, fail the job under the existing ZIP selection policy.
+
+Per-event limits ([decision 0005](../decisions/0005-pace-nsdl-under-bot-protection.md)). An event may override `pull_concurrency` (1–10) and `html_retry_seconds` (0–300) under `limits:`; a run uses its event's values, pinned in the admitted snapshot. `nsdl-bond-data` sets `pull_concurrency: 1` and `html_retry_seconds: 45`, because NSDL's bot protection answers a burst of requests with an HTML page. With a positive `html_retry_seconds`, a `text/html` response for a CSV, JSON or ZIP job is a retryable `SOURCE_CONTENT_TYPE` source failure, retried no sooner than that wait within `source_max_attempts`; every other wrong media type stays final, and BSE keeps no HTML retry so a holiday's missing file still fails at once.
 
 ## 6. Trigger and snapshot contracts
 

@@ -95,10 +95,25 @@ func TestResponseMediaAndBackoff(t *testing.T) {
 		format, media string
 		valid         bool
 	}{{"zip", "application/zip", true}, {"zip", "application/x-zip-compressed", true}, {"json", "application/problem+json", true}, {"json", "", false}, {"xml", "application/octet-stream", false}, {"csv", "application/octet-stream", true}} {
-		err := checkRepresentation(&http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {test.media}}}, test.format)
+		err := checkRepresentation(&http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {test.media}}}, test.format, 0)
 		if (err == nil) != test.valid {
 			t.Fatal(test, err)
 		}
+	}
+	// Decision 0005: an HTML page for a data file is final, unless the event retries it after a wait
+	page := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}}
+	for _, test := range []struct {
+		retry     time.Duration
+		retryable bool
+	}{{0, false}, {45 * time.Second, true}} {
+		var failure *Failure
+		if err := checkRepresentation(page, "json", test.retry); !errors.As(err, &failure) || failure.Code != "SOURCE_CONTENT_TYPE" || failure.Retryable != test.retryable || failure.RetryAfter != test.retry {
+			t.Fatal(test, err)
+		}
+	}
+	var other *Failure
+	if err := checkRepresentation(&http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"image/png"}}}, "json", time.Minute); !errors.As(err, &other) || other.Retryable {
+		t.Fatal("only an HTML page is retried", err)
 	}
 	for _, test := range []struct {
 		value string
