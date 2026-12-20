@@ -619,7 +619,7 @@ func TestPullUsesTheEventsLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range snapshot.Config.Events {
-		snapshot.Config.Events[i].Limits = &config.EventLimits{PullConcurrency: 1, HTMLRetrySeconds: 45}
+		snapshot.Config.Events[i].Limits = &config.EventLimits{PullConcurrency: 1, ContentTypeRetrySeconds: 45}
 	}
 	object.Data, _ = json.Marshal(snapshot)
 	objects.items["runs/run/snapshot.json"] = object

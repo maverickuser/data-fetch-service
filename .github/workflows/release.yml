@@ -105,8 +105,11 @@ jobs:
           # NSDL omits its intermediate CA. Trust the runner's store plus the pinned copy the service ships (decision 0004).
           nsdl_ca="$RUNNER_TEMP/nsdl-ca-bundle.pem"
           cat /etc/ssl/certs/ca-certificates.crt internal/acquisition/certs/geotrust-g5-tls-rsa4096-sha384-2022-ca1.pem > "$nsdl_ca"
-          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --cacert "$nsdl_ca" --user-agent "$agent" --connect-timeout 10 --max-time 20 "https://www.indiabondinfo.nsdl.com/bds-service/v1/public/isins?isin=${SMOKE_NSDL_ISIN}")
+          answer=$(curl --silent --show-error --output /dev/null --write-out '%{http_code} %{content_type}' --cacert "$nsdl_ca" --user-agent "$agent" --connect-timeout 10 --max-time 20 "https://www.indiabondinfo.nsdl.com/bds-service/v1/public/isins?isin=${SMOKE_NSDL_ISIN}")
+          status=${answer%% *}
           if [ "$status" != 200 ]; then echo "::error::NSDL returned HTTP $status for smoke ISIN $SMOKE_NSDL_ISIN"; exit 1; fi
+          # A bot-protection page also answers 200; only JSON proves NSDL serves data (decision 0005).
+          case "${answer#* }" in application/json*) ;; *) echo "::error::NSDL returned ${answer#* } instead of JSON for smoke ISIN $SMOKE_NSDL_ISIN"; exit 1 ;; esac
 
   aws-integration:
     name: AWS integration gate

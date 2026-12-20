@@ -46,23 +46,24 @@ type Defaults struct {
 	MaxTempBytes            int64 `yaml:"max_temp_bytes" json:"max_temp_bytes"`
 	// SourceUserAgent is sent on every source request; BSE and NSDL reject Go's default.
 	SourceUserAgent string `yaml:"source_user_agent" json:"source_user_agent"`
-	// HTMLRetrySeconds, when positive, makes an HTML page where a data file was expected a
-	// retryable source failure, retried no sooner than this (decision 0005). Zero keeps it final.
-	HTMLRetrySeconds int `yaml:"html_retry_seconds,omitempty" json:"html_retry_seconds,omitempty"`
+	// ContentTypeRetrySeconds, when positive, makes a response that is not the expected data media
+	// type (such as a bot-protection page) a retryable source failure, retried no sooner than this
+	// (decision 0005). Zero keeps it final.
+	ContentTypeRetrySeconds int `yaml:"content_type_retry_seconds,omitempty" json:"content_type_retry_seconds,omitempty"`
 }
 
 // EventLimits overrides the pacing defaults for one event's runs (decision 0005).
 type EventLimits struct {
 	// PullConcurrency caps the event's jobs downloaded at once; zero keeps the default.
 	PullConcurrency int `yaml:"pull_concurrency,omitempty" json:"pull_concurrency,omitempty"`
-	// HTMLRetrySeconds overrides defaults.html_retry_seconds; zero keeps the default.
-	HTMLRetrySeconds int `yaml:"html_retry_seconds,omitempty" json:"html_retry_seconds,omitempty"`
+	// ContentTypeRetrySeconds overrides defaults.content_type_retry_seconds; zero keeps the default.
+	ContentTypeRetrySeconds int `yaml:"content_type_retry_seconds,omitempty" json:"content_type_retry_seconds,omitempty"`
 }
 
-// maxEventPullConcurrency and maxHTMLRetrySeconds bound the pacing settings.
+// maxEventPullConcurrency and maxContentTypeRetrySeconds bound the pacing settings.
 const (
-	maxEventPullConcurrency = 10
-	maxHTMLRetrySeconds     = 300
+	maxEventPullConcurrency    = 10
+	maxContentTypeRetrySeconds = 300
 )
 
 // EventDefaults returns the defaults a run of eventID uses: the shared defaults with that
@@ -76,8 +77,8 @@ func (c Config) EventDefaults(eventID string) Defaults {
 		if event.Limits.PullConcurrency > 0 {
 			defaults.PullConcurrency = event.Limits.PullConcurrency
 		}
-		if event.Limits.HTMLRetrySeconds > 0 {
-			defaults.HTMLRetrySeconds = event.Limits.HTMLRetrySeconds
+		if event.Limits.ContentTypeRetrySeconds > 0 {
+			defaults.ContentTypeRetrySeconds = event.Limits.ContentTypeRetrySeconds
 		}
 	}
 	return defaults
@@ -240,8 +241,8 @@ func (c Config) Validate() error {
 	if c.Defaults.MaxDownloadBytes < 1 || c.Defaults.MaxExtractedBytes < 1 || c.Defaults.MaxZipEntries < 1 || c.Defaults.MaxCompressionRatio < 1 || c.Defaults.MaxValidationTokenBytes < 1 {
 		return errors.New("resource limits must be positive")
 	}
-	if c.Defaults.HTMLRetrySeconds < 0 || c.Defaults.HTMLRetrySeconds > maxHTMLRetrySeconds {
-		return errors.New("defaults.html_retry_seconds must be 0-300")
+	if c.Defaults.ContentTypeRetrySeconds < 0 || c.Defaults.ContentTypeRetrySeconds > maxContentTypeRetrySeconds {
+		return errors.New("defaults.content_type_retry_seconds must be 0-300")
 	}
 	if !validUserAgent(c.Defaults.SourceUserAgent) {
 		return errors.New("defaults.source_user_agent must be 1-256 printable ASCII characters")
@@ -264,8 +265,8 @@ func (c Config) Validate() error {
 		if !strings.HasPrefix(event.DatasetType, "urn:bond-platform:dataset:") {
 			return fmt.Errorf("event %s has invalid dataset_type", event.ID)
 		}
-		if limits := event.Limits; limits != nil && (limits.PullConcurrency < 0 || limits.PullConcurrency > maxEventPullConcurrency || limits.HTMLRetrySeconds < 0 || limits.HTMLRetrySeconds > maxHTMLRetrySeconds) {
-			return fmt.Errorf("event %s limits: pull_concurrency must be 0-10 and html_retry_seconds 0-300", event.ID)
+		if limits := event.Limits; limits != nil && (limits.PullConcurrency < 0 || limits.PullConcurrency > maxEventPullConcurrency || limits.ContentTypeRetrySeconds < 0 || limits.ContentTypeRetrySeconds > maxContentTypeRetrySeconds) {
+			return fmt.Errorf("event %s limits: pull_concurrency must be 0-10 and content_type_retry_seconds 0-300", event.ID)
 		}
 		if event.Timezone == "" || len(event.Jobs) == 0 {
 			return fmt.Errorf("event %s requires timezone and jobs", event.ID)

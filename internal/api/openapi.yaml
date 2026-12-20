@@ -888,6 +888,18 @@ components:
         schedule:
           type: object
           additionalProperties: true
+        limits:
+          type: object
+          description: The event's own pacing over the shared defaults (decision 0005); absent when it has none.
+          properties:
+            pull_concurrency:
+              type: integer
+              minimum: 0
+              maximum: 10
+            content_type_retry_seconds:
+              type: integer
+              minimum: 0
+              maximum: 300
         jobs:
           type: array
           items:

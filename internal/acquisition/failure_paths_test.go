@@ -100,7 +100,7 @@ func TestResponseMediaAndBackoff(t *testing.T) {
 			t.Fatal(test, err)
 		}
 	}
-	// Decision 0005: an HTML page for a data file is final, unless the event retries it after a wait
+	// Decision 0005: a wrong media type is final, unless the event retries it after a wait
 	page := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}}
 	for _, test := range []struct {
 		retry     time.Duration
@@ -111,9 +111,15 @@ func TestResponseMediaAndBackoff(t *testing.T) {
 			t.Fatal(test, err)
 		}
 	}
-	var other *Failure
-	if err := checkRepresentation(&http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"image/png"}}}, "json", time.Minute); !errors.As(err, &other) || other.Retryable {
-		t.Fatal("only an HTML page is retried", err)
+	for _, media := range []string{"image/png", ""} {
+		var other *Failure
+		if err := checkRepresentation(&http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {media}}}, "json", time.Minute); !errors.As(err, &other) || !other.Retryable || other.RetryAfter != time.Minute {
+			t.Fatal("a wrong or missing media type must be retried when opted in", media, err)
+		}
+	}
+	var format *Failure
+	if err := checkRepresentation(page, "xml", time.Minute); !errors.As(err, &format) || format.Code != "SOURCE_FORMAT" || format.Retryable {
+		t.Fatal("a configuration format error is never retried", err)
 	}
 	for _, test := range []struct {
 		value string

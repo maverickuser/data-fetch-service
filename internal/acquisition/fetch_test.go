@@ -138,3 +138,61 @@ func TestFetchZIPValidationAndStorageFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Decision 0005: a bot-protection page is retried after the event's wait, inside the source
+// attempts, and is final once they run out or when the event does not opt in.
+func TestFetchRetriesAWrongMediaTypeAfterTheEventsWait(t *testing.T) {
+	job := config.ResolvedJob{ID: "isin-details", URL: "https://example.com/isins", Filename: "INE121A07QY9_isin-details.json", Format: "json"}
+	for _, test := range []struct {
+		name      string
+		pages     int
+		retry     time.Duration
+		attempts  int
+		waits     []time.Duration
+		completed bool
+	}{
+		{"page then data", 1, 45 * time.Second, 2, []time.Duration{45 * time.Second}, true},
+		{"pages until attempts run out", 3, 45 * time.Second, 3, []time.Duration{45 * time.Second, 45 * time.Second}, false},
+		{"not opted in", 1, 0, 1, nil, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			f, recorder, objects := fetchFixture(t, nil, []int{200})
+			calls := 0
+			f.Client = clientFunc(func(*http.Request) (*http.Response, error) {
+				calls++
+				if calls <= test.pages {
+					page := "<html>challenge</html>"
+					return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}}, ContentLength: int64(len(page)), Body: io.NopCloser(strings.NewReader(page))}, nil
+				}
+				body := `{"isin":"INE121A07QY9"}`
+				return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, ContentLength: int64(len(body)), Body: io.NopCloser(strings.NewReader(body))}, nil
+			})
+			f.Limits.ContentTypeRetryAfter = test.retry
+			var waits []time.Duration
+			f.Wait = func(_ context.Context, delay time.Duration) error {
+				waits = append(waits, delay)
+				return nil
+			}
+			result, err := f.Fetch(context.Background(), "run-1", job)
+			var failure *Failure
+			if test.completed {
+				if err != nil || result.Attempts != test.attempts || len(objects) != 1 {
+					t.Fatal(result, err)
+				}
+			} else if !errors.As(err, &failure) || failure.Code != "SOURCE_CONTENT_TYPE" || len(objects) != 0 {
+				t.Fatal("expected a final SOURCE_CONTENT_TYPE", err)
+			}
+			if calls != test.attempts || len(recorder.attempts) != 2*test.attempts || recorder.attempts[1].ErrorCode != "SOURCE_CONTENT_TYPE" {
+				t.Fatal(calls, recorder.attempts)
+			}
+			if len(waits) != len(test.waits) {
+				t.Fatal("waits", waits)
+			}
+			for i, want := range test.waits {
+				if waits[i] != want {
+					t.Fatal("wait shorter than the event's", waits)
+				}
+			}
+		})
+	}
+}

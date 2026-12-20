@@ -225,7 +225,7 @@ defaults:
   max_compression_ratio: 100
   max_validation_token_bytes: 1048576  # bound individual field/string buffering
   source_user_agent: 'Mozilla/5.0 (Windows NT 10.0; ...) Chrome/130.0.0.0 Safari/537.36'  # see decision 0003
-  html_retry_seconds: 0                # >0: an HTML page for a data file is retried after this wait (decision 0005)
+  content_type_retry_seconds: 0                # >0: an HTML page for a data file is retried after this wait (decision 0005)
 processor:
   enabled: false
   url: "https://processor.example.invalid/v1/event-ingestions"
@@ -354,7 +354,7 @@ The BSE download URL is repository-managed configuration: combine `request.url_t
 
 The supplied 21 September archive was downloaded and inspected: it contains `fgroup21092026.csv`, `icdm21092026.csv`, and `wdm21092026.csv`. Agreed selection: extract only `fgroup{run_date:ddMMyyyy}.csv`, using the same resolved run date as the archive URL. Store it as `{exchangeName}_fgroup{run_date:ddMMyyyy}.csv`, taking `exchangeName` from the event inputs and preserving its case. The BSE event manifest contains exactly one processing file entry, referencing the extracted fgroup CSV; exclude the archive, icdm, and wdm files from processing inputs. If the exact fgroup member is missing, fail the job under the existing ZIP selection policy.
 
-Per-event limits ([decision 0005](../decisions/0005-pace-nsdl-under-bot-protection.md)). An event may override `pull_concurrency` (1–10) and `html_retry_seconds` (0–300) under `limits:`; a run uses its event's values, pinned in the admitted snapshot. `nsdl-bond-data` sets `pull_concurrency: 1` and `html_retry_seconds: 45`, because NSDL's bot protection answers a burst of requests with an HTML page. With a positive `html_retry_seconds`, a `text/html` response for a CSV, JSON or ZIP job is a retryable `SOURCE_CONTENT_TYPE` source failure, retried no sooner than that wait within `source_max_attempts`; every other wrong media type stays final, and BSE keeps no HTML retry so a holiday's missing file still fails at once.
+Per-event limits ([decision 0005](../decisions/0005-pace-nsdl-under-bot-protection.md)). An event may override `pull_concurrency` (1–10) and `content_type_retry_seconds` (0–300) under `limits:`; a run uses its event's values, pinned in the admitted snapshot. `nsdl-bond-data` sets `pull_concurrency: 1` and `content_type_retry_seconds: 45`, because NSDL's bot protection answers a burst of requests with an HTML page. With a positive `content_type_retry_seconds`, a response whose media type is wrong or missing for a CSV, JSON or ZIP job is a retryable `SOURCE_CONTENT_TYPE` source failure, retried no sooner than that wait within `source_max_attempts`; without it the failure stays final, so BSE, which sets none, still fails at once on a holiday's missing file. Limits apply to runs admitted after the release that carries them. `pull_concurrency` bounds one run; the Pull queue's `maximum_concurrency` bounds the service. An NSDL run that overruns the 840-second pull budget is interrupted and retried like any other (decision 0005).
 
 ## 6. Trigger and snapshot contracts
 
