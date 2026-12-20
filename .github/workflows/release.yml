@@ -105,7 +105,10 @@ jobs:
           # NSDL omits its intermediate CA. Trust the runner's store plus the pinned copy the service ships (decision 0004).
           nsdl_ca="$RUNNER_TEMP/nsdl-ca-bundle.pem"
           cat /etc/ssl/certs/ca-certificates.crt internal/acquisition/certs/geotrust-g5-tls-rsa4096-sha384-2022-ca1.pem > "$nsdl_ca"
-          answer=$(curl --silent --show-error --output /dev/null --write-out '%{http_code} %{content_type}' --cacert "$nsdl_ca" --user-agent "$agent" --connect-timeout 10 --max-time 20 "https://www.indiabondinfo.nsdl.com/bds-service/v1/public/isins?isin=${SMOKE_NSDL_ISIN}")
+          probe() { curl --silent --show-error --output /dev/null --write-out '%{http_code} %{content_type}' --cacert "$nsdl_ca" --user-agent "$agent" --connect-timeout 10 --max-time 20 "https://www.indiabondinfo.nsdl.com/bds-service/v1/public/isins?isin=${SMOKE_NSDL_ISIN}"; }
+          answer=$(probe)
+          # NSDL's bot protection may page the runner once; ask again after the service's wait (decision 0005).
+          case "$answer" in "200 application/json"*) ;; *) sleep 45; answer=$(probe) ;; esac
           status=${answer%% *}
           if [ "$status" != 200 ]; then echo "::error::NSDL returned HTTP $status for smoke ISIN $SMOKE_NSDL_ISIN"; exit 1; fi
           # A bot-protection page also answers 200; only JSON proves NSDL serves data (decision 0005).

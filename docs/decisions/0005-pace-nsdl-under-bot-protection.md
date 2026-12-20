@@ -8,11 +8,11 @@ On 2026-12-20 a BSE backfill made data-processing-service request NSDL data for 
 
 ## Decision
 
-- An event may set `limits.pull_concurrency` (1–10) and `limits.content_type_retry_seconds` (0–300) over the shared defaults; `defaults.content_type_retry_seconds` defaults to 0. The admitted snapshot pins them like the other limits.
+- An event may set `limits.pull_concurrency` (0–10; 0 keeps the default) and `limits.content_type_retry_seconds` (0–300) over the shared defaults; `defaults.content_type_retry_seconds` defaults to 0. The admitted snapshot pins them like the other limits.
 - With `content_type_retry_seconds` positive, a response whose media type is wrong or missing for the job's CSV, JSON or ZIP file is a retryable `SOURCE_CONTENT_TYPE` source failure, retried no sooner than that many seconds, within `source_max_attempts` (at most 3). The failed body was not stored, so its exact media type is unknown and every wrong type is covered. Without it, the failure stays final.
 - `nsdl-bond-data` downloads one file at a time (`pull_concurrency: 1`) and retries an HTML page after 45 seconds. `daily-bhavcopy` is unchanged, so a holiday's missing file (BSE serves a page) still fails at once.
 - The limits apply to runs admitted after the release that carries them; runs already admitted keep their pinned snapshot. `pull_concurrency` bounds one run; the Pull queue's `maximum_concurrency = 2` bounds the service, so at most two NSDL requests are in flight at once.
-- The release preflight also requires NSDL's probe to answer `application/json`, since a bot page answers 200 too.
+- The release preflight also requires NSDL's probe to answer `application/json`, since a bot page answers 200 too; it asks once more after 45 seconds before failing.
 
 ## Consequences
 
