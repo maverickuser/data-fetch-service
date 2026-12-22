@@ -13,7 +13,7 @@ Mirrored from the lead plan: G1 approved 2026-12-22; G2 approved 2026-12-22; G3 
 
 ## Tasks, in merge order
 
-1. **F-0 Design documents** (`docs/yield-price-basis`): LLD, decision 0006, runbook, this plan. Merge triggers `quality.yml` only.
+1. **F-0 Design documents** (`docs/yield-price-basis-fetch`): LLD, decision 0006, runbook, this plan. Merge triggers `quality.yml` only.
 2. **F-1 The `daily-icdm` event**, after data-processing-service's D-1b (the URN and submission OpenAPI 1.1.0) is deployed:
    - `config/events.yaml`: the event of LLD section 5;
    - `internal/config/config.go`: the event's URN check beside the two existing ones;
@@ -26,7 +26,7 @@ Mirrored from the lead plan: G1 approved 2026-12-22; G2 approved 2026-12-22; G3 
    - AGENTS.md: the BSE invariant names both files.
    Tests: unit tests in `internal/config`, `internal/pull`, `internal/delivery`, `internal/api`, `internal/smoke`; the `make test-integration` composition test of a ZIP with three members producing the `icdm` manifest; mocked `terraform test` (LLD 16, criterion 14). Merge triggers `quality.yml` only.
 3. **R-FETCH (owner)**: Actions, Release (`release.yml`: package, plan, apply) from `main`, once data-processing-service's D-1b is deployed and its reprocess selection by dataset (its LLD 25.2) is on its `main` (lead plan, cross-branch items). With `ENABLE_BSE_SCHEDULE` set as today, the new schedule is enabled. Check the next weekday's 20:05 IST run reaches `completed` and data-processing-service shows its job `COMPLETED`.
-4. **R-ICDM-BACKFILL (owner)**: one `daily-icdm` run per weekday from the earliest BSE trade date data-processing-service stores (`pending`: the owner reads it there first) to the day before R-FETCH, one at a time. Required before data-processing-service's D-3 (its validation, and so its D-2b): the runs' stored `icdm` files (`runs/*/raw/icdm-trades/*/BSE_icdm*.csv`) are copied read-only by the owner within 30 days of the runs (lead plan, R-DATA part 2) and give the validation reported prices for every stored day ([runbook](../../runbook.md), "Backfill past days of a dataset").
+4. **R-ICDM-BACKFILL (owner)**: one `daily-icdm` run per weekday from the earliest BSE trade date data-processing-service stores (`pending`: the owner reads it there first) the weekday before the first scheduled `daily-icdm` run's trade date after the release, one at a time and never while `bond-page-data`'s R-RUN is reprocessing. Required before data-processing-service's D-3 (its validation, and so its D-2b): the runs' stored `icdm` files (`runs/*/raw/icdm-trades/*/BSE_icdm*.csv`) are copied read-only by the owner within 30 days of the runs (lead plan, R-DATA part 2) and give the validation reported prices for every stored day ([runbook](../../runbook.md), "Backfill past days of a dataset").
 5. **F-2 Close**: move this plan to `docs/plans/completed/` and record the release in `implementation-status.md`.
 
 ## PRs
@@ -70,3 +70,4 @@ One PR at a time, squash, each rebased onto `main`; the fetch stack may merge as
 - 2026-12-22: design review round 3: the backfill is a required predecessor of the processor's validation; its stored `icdm` files are copied within 30 days.
 - 2026-12-22: task DAG written (`yield-price-basis/tasks.json` in data-processing-service; 25 tasks; G3 pending); merge triggers and procedure recorded.
 - 2026-12-22: G3 critic round 1 addressed: D-1c, D-3b added; test and fixture splits, I-YLD-07 split between D-2a3 and D-2b1, R-RECOMPUTE before D-4, merge conditions, R-VALIDATE outcomes and stop variant, open owner choices Q-B and Q-C; task DAG now 27 tasks.
+- 2026-12-22: G3 critic round 2 addressed: D-1c created blocked (skip path: merged with D-3a's PR URL); the fit-cap fallback applies in D-2a3 if its own run misses and in D-2b1 only if its own run misses; backfill end wording and design branch names aligned.
