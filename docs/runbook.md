@@ -57,6 +57,7 @@ The plan fails if it would delete a kept bucket resource. After apply, the workf
 
 - **Failed run:** `GET /v1/runs/{run_id}` for the phase, `/history` for the failure stage and code, `/pulls` for per-job results.
 - **File not published (`SOURCE_NOT_FOUND`), for example an exchange holiday:** no automatic recovery. Submit a manual run for the date you want with `POST /v1/events/daily-bhavcopy/runs`.
+- **Backfill past days of a dataset** (for example `daily-icdm` from 2026-10-13, decision 0006, once released): one `POST /v1/events/{event_type}/runs` per weekday with `{"inputs": {"exchangeName": "BSE", "run_date": "YYYY-MM-DD"}}`, signed (SigV4, `execute-api`) and with an `Idempotency-Key` naming the event and date, one at a time: wait for each run's `latest_phase` to be terminal before the next. A holiday's run fails with `SOURCE_NOT_FOUND`, which is expected. The processor orders each date's jobs itself.
 - **Pull failed for another reason:** `POST /v1/runs/{run_id}/reruns` repeats the whole event from its original snapshot and date.
 - **Delivery failed but files are stored:** `POST /v1/runs/{run_id}/delivery-retries` resubmits without downloading again. It returns `410` once the artifacts have expired (30 days); use a full rerun then.
 - **Automatic retries:** a crashed or timed-out pull is retried up to three times as linked child runs. Follow `latest_run_id` in the run detail.
