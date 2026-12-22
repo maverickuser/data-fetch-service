@@ -179,7 +179,7 @@ func VerifyRetainedFiles(ctx context.Context, manifest Manifest, bucket string, 
 // manifestInputs pins processor-facing values to the admission-time logical inputs.
 func manifestInputs(snapshot events.Snapshot) (map[string]string, string, error) {
 	switch snapshot.Event.EventType {
-	case "daily-bhavcopy":
+	case "daily-bhavcopy", "daily-icdm":
 		exchange, date := snapshot.Inputs["exchangeName"], snapshot.Inputs["run_date"]
 		if exchange == "" || date == "" {
 			return nil, "", fmt.Errorf("missing BSE exchange or trade date")
@@ -188,7 +188,11 @@ func manifestInputs(snapshot events.Snapshot) (map[string]string, string, error)
 		if err != nil || parsed.Format("2006-01-02") != date {
 			return nil, "", fmt.Errorf("invalid BSE trade date")
 		}
-		if len(snapshot.Jobs) != 1 || snapshot.Jobs[0].Filename != exchange+"_fgroup"+parsed.Format("02012006")+".csv" {
+		member := "_fgroup"
+		if snapshot.Event.EventType == "daily-icdm" {
+			member = "_icdm"
+		}
+		if len(snapshot.Jobs) != 1 || snapshot.Jobs[0].Filename != exchange+member+parsed.Format("02012006")+".csv" {
 			return nil, "", fmt.Errorf("BSE file does not match manifest inputs")
 		}
 		return map[string]string{"exchangeName": exchange, "tradeDate": date}, "exchange/" + exchange + "/trade-date/" + date, nil

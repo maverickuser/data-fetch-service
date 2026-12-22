@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Data Processing Service — Upstream Admission API
-  version: 1.0.0
+  version: 1.1.0
   description: 'Design contract, not evidence of deployment. Submit an immutable S3
     manifest reference in a CloudEvent. POST requires AWS IAM authorization
     (Signature Version 4) at API Gateway and is permitted only to the delivery
@@ -79,6 +79,29 @@ paths:
                     manifest:
                       bucket: data-fetch-service-artifacts
                       key: runs/run_101/manifest.json
+                    dataset_fingerprint: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              icdm:
+                summary: BSE reported-trades manifest submission (since 1.1.0)
+                value:
+                  specversion: '1.0'
+                  id: urn:bond-platform:submission:run_303
+                  source: urn:bond-platform:service:data-fetch-service
+                  type: com.bondplatform.dataset.manifest.v1
+                  dataschema: urn:bond-platform:dataset:bse-icdm-trades
+                  time: '2026-10-01T14:35:00Z'
+                  subject: exchange/BSE/trade-date/2026-10-01
+                  datacontenttype: application/json
+                  data:
+                    schema_version: 1
+                    event_type: daily-icdm
+                    event_id: evt_icdm
+                    run_id: run_303
+                    inputs:
+                      exchangeName: BSE
+                      tradeDate: '2026-10-01'
+                    manifest:
+                      bucket: data-fetch-service-artifacts
+                      key: runs/run_303/manifest.json
                     dataset_fingerprint: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
               nsdl:
                 summary: NSDL manifest submission
@@ -335,6 +358,7 @@ components:
           type: string
           enum:
           - daily-bhavcopy
+          - daily-icdm
           - nsdl-bond-data
         event_id:
           type: string
@@ -364,7 +388,19 @@ components:
           properties:
             inputs:
               $ref: '#/components/schemas/BseInputs'
-        else:
+      - if:
+          properties:
+            event_type:
+              const: daily-icdm
+        then:
+          properties:
+            inputs:
+              $ref: '#/components/schemas/BseInputs'
+      - if:
+          properties:
+            event_type:
+              const: nsdl-bond-data
+        then:
           properties:
             inputs:
               $ref: '#/components/schemas/NsdlInputs'
@@ -400,9 +436,11 @@ components:
           type: string
           enum:
           - urn:bond-platform:dataset:bse-debt-trades
+          - urn:bond-platform:dataset:bse-icdm-trades
           - urn:bond-platform:dataset:nsdl-security
-          description: Application dataset contract selector. These initial URNs are
-            immutable; incompatible contracts need new URNs.
+          description: Application dataset contract selector. These URNs are immutable;
+            incompatible contracts need new URNs. bse-icdm-trades (BSE's reported trades,
+            event daily-icdm) since 1.1.0.
         time:
           type: string
           format: date-time
@@ -434,7 +472,23 @@ components:
                   const: daily-bhavcopy
             subject:
               pattern: ^exchange/BSE/trade-date/[0-9]{4}-[0-9]{2}-[0-9]{2}$
-        else:
+      - if:
+          properties:
+            dataschema:
+              const: urn:bond-platform:dataset:bse-icdm-trades
+        then:
+          properties:
+            data:
+              properties:
+                event_type:
+                  const: daily-icdm
+            subject:
+              pattern: ^exchange/BSE/trade-date/[0-9]{4}-[0-9]{2}-[0-9]{2}$
+      - if:
+          properties:
+            dataschema:
+              const: urn:bond-platform:dataset:nsdl-security
+        then:
           properties:
             data:
               properties:

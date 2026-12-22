@@ -23,6 +23,7 @@ test-integration:
 	$(GO) test -race -tags=integration ./internal/state -run '^(TestSDK|TestStateComposition)'
 	$(GO) test -race -tags=integration ./internal/api -run '^TestHTTPComposition'
 	$(GO) test -race -tags=integration ./internal/acquisition -run '^TestAcquisitionSDKComposition'
+	$(GO) test -race -tags=integration ./internal/pull -run '^TestICDMEventComposition'
 	$(GO) test -race -tags=integration ./internal/delivery -run '^TestDeliveryHTTPComposition'
 test-load:
 	$(GO) test -tags=load -run '^TestLoad' -count=1 -v -timeout=15m ./internal/acquisition

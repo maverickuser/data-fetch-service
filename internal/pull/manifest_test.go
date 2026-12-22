@@ -131,7 +131,7 @@ func TestManifestBSEAndNSDLCompleteFileSets(t *testing.T) {
 		files   int
 		subject string
 		inputs  map[string]string
-	}{{"daily-bhavcopy", 1, "exchange/BSE/trade-date/2026-09-21", map[string]string{"exchangeName": "BSE", "tradeDate": "2026-09-21"}}, {"nsdl-bond-data", 6, "isin/INE121A07QY9", map[string]string{"isin_code": "INE121A07QY9"}}} {
+	}{{"daily-bhavcopy", 1, "exchange/BSE/trade-date/2026-09-21", map[string]string{"exchangeName": "BSE", "tradeDate": "2026-09-21"}}, {"daily-icdm", 1, "exchange/BSE/trade-date/2026-09-21", map[string]string{"exchangeName": "BSE", "tradeDate": "2026-09-21"}}, {"nsdl-bond-data", 6, "isin/INE121A07QY9", map[string]string{"isin_code": "INE121A07QY9"}}} {
 		snapshot, results := manifestFixture(t, test.event)
 		manifest, err := BuildManifest(snapshot, results, "artifacts")
 		if err != nil {
@@ -147,6 +147,11 @@ func TestManifestBSEAndNSDLCompleteFileSets(t *testing.T) {
 		}
 		if test.event == "daily-bhavcopy" {
 			if manifest.Data.Files[0].SelectedMemberPath != "fgroup21092026.csv" || !strings.HasSuffix(manifest.Data.Files[0].Key, "/BSE_fgroup21092026.csv") {
+				t.Fatal(manifest)
+			}
+		}
+		if test.event == "daily-icdm" {
+			if manifest.DataSchema != "urn:bond-platform:dataset:bse-icdm-trades" || manifest.Data.EventType != "daily-icdm" || manifest.Data.Files[0].SelectedMemberPath != "icdm21092026.csv" || !strings.HasSuffix(manifest.Data.Files[0].Key, "/BSE_icdm21092026.csv") || len(manifest.Data.Inputs) != 2 {
 				t.Fatal(manifest)
 			}
 		}
@@ -213,6 +218,58 @@ func TestManifestRejectsIncompleteOrInconsistentArtifacts(t *testing.T) {
 	bse.Inputs["run_date"] = "2026-09-22"
 	if _, err := BuildManifest(bse, r, "artifacts"); err == nil {
 		t.Fatal("BSE date mismatch")
+	}
+}
+
+// Criterion 14 (LLD 16): the icdm manifest holds exactly its one exchange-prefixed icdm file.
+func TestICDMManifestRefusesOtherFiles(t *testing.T) {
+	for name, mutate := range map[string]func(*events.Snapshot, *[]acquisition.Result){
+		"fgroup file": func(s *events.Snapshot, r *[]acquisition.Result) {
+			s.Jobs[0].Filename = "BSE_fgroup21092026.csv"
+			(*r)[0].Filename = s.Jobs[0].Filename
+		},
+		"other name": func(s *events.Snapshot, r *[]acquisition.Result) {
+			s.Jobs[0].Filename = "BSE_wdm21092026.csv"
+			(*r)[0].Filename = s.Jobs[0].Filename
+		},
+		"unprefixed": func(s *events.Snapshot, r *[]acquisition.Result) {
+			s.Jobs[0].Filename = "icdm21092026.csv"
+			(*r)[0].Filename = s.Jobs[0].Filename
+		},
+		"other date":  func(s *events.Snapshot, _ *[]acquisition.Result) { s.Inputs["run_date"] = "2026-09-22" },
+		"bad date":    func(s *events.Snapshot, _ *[]acquisition.Result) { s.Inputs["run_date"] = "21-09-2026" },
+		"no exchange": func(s *events.Snapshot, _ *[]acquisition.Result) { delete(s.Inputs, "exchangeName") },
+		"second file": func(s *events.Snapshot, r *[]acquisition.Result) {
+			extra := s.Jobs[0]
+			extra.ID, extra.Filename = "icdm-copy", "BSE_icdm21092026.csv"
+			s.Jobs = append(s.Jobs, extra)
+			copied := (*r)[0]
+			copied.JobID = extra.ID
+			*r = append(*r, copied)
+		},
+	} {
+		snapshot, results := manifestFixture(t, "daily-icdm")
+		mutate(&snapshot, &results)
+		if _, err := BuildManifest(snapshot, results, "artifacts"); err == nil {
+			t.Fatalf("%s: icdm manifest accepted", name)
+		}
+	}
+}
+
+// Criterion 14 (LLD 16): the two BSE events of one date have independent fingerprints.
+func TestICDMAndBhavcopyFingerprintsAreIndependent(t *testing.T) {
+	bhav, bhavResults := manifestFixture(t, "daily-bhavcopy")
+	icdm, icdmResults := manifestFixture(t, "daily-icdm")
+	first, err := BuildManifest(bhav, bhavResults, "artifacts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := BuildManifest(icdm, icdmResults, "artifacts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Data.DatasetFingerprint == second.Data.DatasetFingerprint || first.DataSchema == second.DataSchema {
+		t.Fatal(first.Data.DatasetFingerprint, second.Data.DatasetFingerprint)
 	}
 }
 

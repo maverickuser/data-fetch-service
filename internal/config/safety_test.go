@@ -80,7 +80,7 @@ func TestDateFormatsAndInvalidTimezone(t *testing.T) {
 	if _, err := RenderTemplate("{missing}{also_missing}", nil, date); err == nil {
 		t.Fatal("missing substitutions accepted")
 	}
-	e := production(t).Events[1]
+	e := production(t).Events[2]
 	e.Timezone = "unknown/zone"
 	if _, _, err := e.Resolve(date, map[string]any{"isin_code": "INE121A07QY9"}); err == nil {
 		t.Fatal("invalid zone accepted")
@@ -106,7 +106,7 @@ func TestReviewDateAndFilenameRegressions(t *testing.T) {
 	}
 	for _, name := range []string{"{isin_code}.csv", "dir/{isin_code}.json", "{isin_code}\t.json", "{isin_code}\u0085.json"} {
 		c := production(t)
-		c.Events[1].Jobs[0].Response.FilenameTemplate = name
+		c.Events[2].Jobs[0].Response.FilenameTemplate = name
 		if err := c.Validate(); err == nil {
 			t.Fatalf("invalid filename %q accepted", name)
 		}
