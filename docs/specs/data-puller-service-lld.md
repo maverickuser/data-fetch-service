@@ -1,6 +1,6 @@
 # Data Puller Service — Low-Level Design
 
-Status: design decisions agreed; implementation and deployment validation outstanding. Updated: 2026-09-26; 2026-12-22 (event `daily-icdm`, [decision 0006](../decisions/0006-deliver-bse-reported-trades.md), proposed for G2: sections 1, 5, 6, 11 and 16).
+Status: design decisions agreed; implementation and deployment validation outstanding. Updated: 2026-09-26; 2026-12-22 (event `daily-icdm`, [decision 0006](../decisions/0006-deliver-bse-reported-trades.md), accepted at G2 on 2026-12-22: sections 1, 5, 6, 11 and 16).
 
 ## 1. Scope and agreed decisions
 
