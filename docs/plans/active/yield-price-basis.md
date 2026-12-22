@@ -26,7 +26,7 @@ Mirrored from the lead plan: G1 approved 2026-12-22; G2 pending; G3 pending. Rev
    - AGENTS.md: the BSE invariant names both files.
    Tests: unit tests in `internal/config`, `internal/pull`, `internal/delivery`, `internal/api`, `internal/smoke`; the `make test-integration` composition test of a ZIP with three members producing the `icdm` manifest; mocked `terraform test` (LLD 16, criterion 14). Merge triggers `quality.yml` only.
 3. **R-FETCH (owner)**: Actions, Release (`release.yml`: package, plan, apply) from `main`, once data-processing-service's D-1b is deployed and its reprocess selection by dataset (its LLD 25.2) is on its `main` (lead plan, cross-branch items). With `ENABLE_BSE_SCHEDULE` set as today, the new schedule is enabled. Check the next weekday's 20:05 IST run reaches `completed` and data-processing-service shows its job `COMPLETED`.
-4. **R-ICDM-BACKFILL (owner)**: one `daily-icdm` run per weekday from the earliest BSE trade date data-processing-service stores (`pending`: the owner reads it there first) to the day before R-FETCH, one at a time, preferably finished before data-processing-service's D-2b merges (its first price-basis decisions then recompute nothing, and its open question Q3 (C) is settled) ([runbook](../../runbook.md), "Backfill past days of a dataset").
+4. **R-ICDM-BACKFILL (owner)**: one `daily-icdm` run per weekday from the earliest BSE trade date data-processing-service stores (`pending`: the owner reads it there first) to the day before R-FETCH, one at a time. Required before data-processing-service's D-3 (its validation, and so its D-2b): the runs' stored `icdm` files (`runs/*/raw/icdm-trades/*/BSE_icdm*.csv`) are copied read-only by the owner within 30 days of the runs (lead plan, R-DATA part 2) and give the validation reported prices for every stored day ([runbook](../../runbook.md), "Backfill past days of a dataset").
 5. **F-2 Close**: move this plan to `docs/plans/completed/` and record the release in `implementation-status.md`.
 
 ## PRs
@@ -38,3 +38,4 @@ Mirrored from the lead plan: G1 approved 2026-12-22; G2 pending; G3 pending. Rev
 
 - 2026-12-22: design written (decision 0006, LLD sections 1, 5, 6, 11, 16).
 - 2026-12-22: design review round 2: backfill timing aligned with the lead plan.
+- 2026-12-22: design review round 3: the backfill is a required predecessor of the processor's validation; its stored `icdm` files are copied within 30 days.
