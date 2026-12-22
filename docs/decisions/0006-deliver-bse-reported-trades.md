@@ -1,6 +1,6 @@
 # 0006 — Deliver BSE's reported trades (`icdm`) as a second event
 
-Date: 2026-12-22. Status: proposed (G2 pending; lead design in data-processing-service, [yield-price-basis HLD](https://github.com/maverickuser/data-processing-service/blob/main/docs/specs/yield-price-basis-hld.md)).
+Date: 2026-12-22. Status: accepted (G2 approved 2026-12-22; lead design in data-processing-service, [yield-price-basis HLD](https://github.com/maverickuser/data-processing-service/blob/main/docs/specs/yield-price-basis-hld.md)).
 
 ## Context
 
