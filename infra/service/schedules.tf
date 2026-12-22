@@ -5,6 +5,11 @@ locals {
     for event in local.source_config.events : event.id => event
     if event.enabled && try(event.schedule.enabled, false)
   }
+  # The only schedules the service may create (decision 0006); both follow enable_bse_schedule.
+  expected_schedules = {
+    "daily-bhavcopy" = "cron(0 20 ? * MON-FRI *)"
+    "daily-icdm"     = "cron(5 20 ? * MON-FRI *)"
+  }
 }
 
 resource "terraform_data" "configuration_contract" {
@@ -19,8 +24,8 @@ resource "terraform_data" "configuration_contract" {
       error_message = "Bundled processor.url must equal the processor submission endpoint."
     }
     precondition {
-      condition     = length(local.schedules) == 1 && contains(keys(local.schedules), "daily-bhavcopy") && local.schedules["daily-bhavcopy"].schedule.expression == "cron(0 20 ? * MON-FRI *)" && local.schedules["daily-bhavcopy"].schedule.timezone == "Asia/Kolkata" && local.schedules["daily-bhavcopy"].schedule.inputs.exchangeName == "BSE"
-      error_message = "Enabled source schedule must be the configured 20:00 IST weekday BSE event with exchangeName BSE."
+      condition     = length(local.schedules) == 2 && alltrue([for id, cron in local.expected_schedules : contains(keys(local.schedules), id) && try(local.schedules[id].schedule.expression == cron && local.schedules[id].schedule.timezone == "Asia/Kolkata" && local.schedules[id].schedule.inputs.exchangeName == "BSE", false)])
+      error_message = "Enabled source schedules must be exactly daily-bhavcopy at 20:00 and daily-icdm at 20:05 IST on weekdays, both with exchangeName BSE."
     }
   }
 }

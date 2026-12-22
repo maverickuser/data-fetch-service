@@ -44,7 +44,7 @@ Implemented commands:
 - `make lint`: check-only gofmt, go vet, staticcheck and errcheck.
 - `make test-unit`: isolated unit tests with race detection and unit-only coverage profile.
 - `make coverage-check`: enforce coverage strictly greater than 95% from that profile.
-- `make test-integration`: exercise the real S3 SDK with mocked HTTP, BSE/NSDL event-to-state and source-to-artifact composition, HTTP admission/read routes, and processor delivery with an in-memory HTTP handler. Integration coverage is separate from the unit gate.
+- `make test-integration`: exercise the real S3 SDK with mocked HTTP, BSE/NSDL event-to-state and source-to-artifact composition, the `daily-icdm` archive-to-manifest composition, HTTP admission/read routes, and processor delivery with an in-memory HTTP handler. Integration coverage is separate from the unit gate.
 - `make test-load`: run isolated 64-MiB streaming, 32-MiB ZIP, and slow-response acquisition fixtures with timing/allocation logs; the manual workflow also captures peak process memory.
 - `make build`: build implemented production entry points/packages, including the API, Admission, Pull, Delivery, and Reconciler Lambdas.
 - `make configcheck`: validate the effective event configuration and print its revision.
@@ -63,7 +63,7 @@ When adding or changing a `make` target, update this list in the same PR. A docu
 - Prioritize readable code: cohesive functions, descriptive names, and straightforward control flow. Add a brief comment immediately above each authored production function/method, starting with its name and explaining its purpose/result. Include caller-relevant side effects or failure/concurrency guarantees when needed. Keep comments current; avoid paraphrasing the code or adding boilerplate. Generated code is excluded; test names/scenario comments and obvious inline callbacks need not repeat themselves. Size/complexity metrics prompt review, not mechanical splitting.
 - Normalize CloudEvents/native AWS triggers before domain logic. Use business event identity rather than SQS message IDs for request deduplication.
 - Resolve dates once from logical scheduled time in Asia/Kolkata; preserve snapshot dates and inputs through retries.
-- BSE selects exactly the configured fgroup CSV and names it `{exchangeName}_fgroup{ddMMyyyy}.csv`; the exchange comes from event inputs. NSDL produces six separate ISIN-prefixed JSON files.
+- Each BSE event selects exactly its one configured CSV from the same archive: `daily-bhavcopy` the fgroup member as `{exchangeName}_fgroup{ddMMyyyy}.csv`, `daily-icdm` the icdm member as `{exchangeName}_icdm{ddMMyyyy}.csv` (decision 0006); the exchange comes from event inputs. NSDL produces six separate ISIN-prefixed JSON files.
 - Never hand off a partial event. Only validated completed S3 objects belong in the manifest.
 - Preserve complete-event deduplication against the latest HTTP-202-accepted baseline. Only 202 means accepted; no callback/polling for processor business completion.
 - Keep source attempts, delivery attempts, automatic execution retries, and AWS SDK retries distinct. Pull crash/timeout allows three retries after the initial execution, four executions total; BSE 404 and other business failures do not enter that retry chain.

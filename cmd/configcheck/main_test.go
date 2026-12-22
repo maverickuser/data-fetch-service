@@ -14,7 +14,7 @@ func TestRunConfigcheck(t *testing.T) {
 	if err := run([]string{"-config", path, "-overlay", "../../config/environments/prod.yaml"}, &out, &errOut); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "valid schema_version=1 events=2 revision=sha256:") {
+	if !strings.Contains(out.String(), "valid schema_version=1 events=3 revision=sha256:") {
 		t.Fatalf("unexpected output %q", out.String())
 	}
 	if err := run([]string{"-config", "missing.yaml"}, &out, &errOut); err == nil {

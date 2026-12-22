@@ -140,6 +140,10 @@ func TestOpenAPIReferencesResolve(t *testing.T) {
 	if raw["openapi"] != "3.1.0" {
 		t.Fatalf("openapi version = %v", raw["openapi"])
 	}
+	// Criterion 14 (LLD 16): the client contract that lists daily-icdm is 1.1.0.
+	if info, _ := raw["info"].(map[string]any); info["version"] != "1.1.0" {
+		t.Fatalf("client contract version = %v", raw["info"])
+	}
 }
 
 func TestDocsRoutesServeDocumentAndViewer(t *testing.T) {

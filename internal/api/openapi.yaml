@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Data Fetch Service API
-  version: 1.0.0
+  version: 1.1.0
   summary: Trigger BSE and NSDL dataset pulls and read their runs.
   description: |
     Public REST API of `data-fetch-service`. It admits manual runs of configured
@@ -500,7 +500,7 @@ components:
       description: Configured event ID.
       schema:
         type: string
-        enum: [daily-bhavcopy, nsdl-bond-data]
+        enum: [daily-bhavcopy, daily-icdm, nsdl-bond-data]
     RunId:
       name: run_id
       in: path
@@ -679,7 +679,8 @@ components:
     EventInputs:
       type: object
       description: |
-        Inputs declared by the event definition. `daily-bhavcopy` takes
+        Inputs declared by the event definition. `daily-bhavcopy` and
+        `daily-icdm` (BSE's reported trades from the same archive) take
         `exchangeName` (required, letters/digits/hyphen) and `run_date`
         (optional ISO date; defaults to the trigger date in Asia/Kolkata).
         `nsdl-bond-data` takes `isin_code` (required, 12 characters).
@@ -770,6 +771,7 @@ components:
               description: Dataset contract URN the processor selects by, from the run's event definition.
               examples:
                 - urn:bond-platform:dataset:bse-debt-trades
+                - urn:bond-platform:dataset:bse-icdm-trades
                 - urn:bond-platform:dataset:nsdl-security
             submission:
               type: object

@@ -189,15 +189,15 @@ run "production_shape" {
     error_message = "Pull needs its configured memory, disk and timeout; five Lambdas must exist."
   }
   assert {
-    condition     = !aws_lambda_event_source_mapping.sqs["admission"].enabled && aws_lambda_event_source_mapping.sqs["pull"].enabled && aws_scheduler_schedule.source["daily-bhavcopy"].state == "DISABLED"
-    error_message = "Ingress and BSE schedule need safe staged defaults."
+    condition     = !aws_lambda_event_source_mapping.sqs["admission"].enabled && aws_lambda_event_source_mapping.sqs["pull"].enabled && alltrue([for schedule in aws_scheduler_schedule.source : schedule.state == "DISABLED"])
+    error_message = "Ingress and both BSE schedules need safe staged defaults."
   }
   assert {
-    condition     = aws_scheduler_schedule.source["daily-bhavcopy"].schedule_expression == "cron(0 20 ? * MON-FRI *)" && aws_scheduler_schedule.source["daily-bhavcopy"].schedule_expression_timezone == "Asia/Kolkata" && jsondecode(aws_scheduler_schedule.source["daily-bhavcopy"].target[0].input).data.inputs.exchangeName == "BSE"
-    error_message = "BSE schedule must match compiled configuration."
+    condition     = { for id, schedule in aws_scheduler_schedule.source : id => [schedule.name, schedule.schedule_expression, schedule.schedule_expression_timezone, jsondecode(schedule.target[0].input).data.event_type, jsondecode(schedule.target[0].input).data.inputs.exchangeName] } == { "daily-bhavcopy" = ["data-fetch-service-daily-bhavcopy", "cron(0 20 ? * MON-FRI *)", "Asia/Kolkata", "daily-bhavcopy", "BSE"], "daily-icdm" = ["data-fetch-service-daily-icdm", "cron(5 20 ? * MON-FRI *)", "Asia/Kolkata", "daily-icdm", "BSE"] }
+    error_message = "Exactly the bhavcopy (20:00) and icdm (20:05) weekday BSE schedules must match compiled configuration (decision 0006)."
   }
   assert {
-    condition     = jsondecode(aws_scheduler_schedule.source["daily-bhavcopy"].target[0].input).id == "<aws.scheduler.scheduled-time>" && jsondecode(aws_scheduler_schedule.source["daily-bhavcopy"].target[0].input).source == "<aws.scheduler.schedule-arn>"
+    condition     = alltrue([for schedule in aws_scheduler_schedule.source : jsondecode(schedule.target[0].input).id == "<aws.scheduler.scheduled-time>" && jsondecode(schedule.target[0].input).source == "<aws.scheduler.schedule-arn>"])
     error_message = "Scheduled identity must use logical time and schedule ARN."
   }
   assert {
@@ -211,5 +211,18 @@ run "production_shape" {
   assert {
     condition     = output.deployment_commit == var.deployment_commit
     error_message = "Outputs must identify the exact release."
+  }
+}
+
+run "bse_schedules_follow_one_flag" {
+  command = plan
+
+  variables {
+    enable_bse_schedule = true
+  }
+
+  assert {
+    condition     = length(aws_scheduler_schedule.source) == 2 && alltrue([for schedule in aws_scheduler_schedule.source : schedule.state == "ENABLED"])
+    error_message = "enable_bse_schedule must enable both BSE schedules together."
   }
 }

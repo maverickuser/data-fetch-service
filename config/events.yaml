@@ -53,6 +53,40 @@ events:
             member_path: 'fgroup{run_date:ddMMyyyy}.csv'
             format: csv
             filename_template: '{exchangeName}_fgroup{run_date:ddMMyyyy}.csv'
+  # Decision 0006: BSE's reported trades from the same archive, as an independent event.
+  - id: daily-icdm
+    enabled: true
+    dataset_type: urn:bond-platform:dataset:bse-icdm-trades
+    timezone: Asia/Kolkata
+    inputs:
+      exchangeName:
+        type: string
+        required: true
+        pattern: '^[A-Za-z0-9-]+$'
+      run_date:
+        type: date
+        default: trigger_date
+    schedule:
+      enabled: true
+      # Five minutes after daily-bhavcopy, so the two do not request BSE at once.
+      expression: 'cron(5 20 ? * MON-FRI *)'
+      timezone: Asia/Kolkata
+      inputs:
+        exchangeName: BSE
+    jobs:
+      - id: icdm-trades
+        request:
+          method: GET
+          url_template: https://www.bseindia.com/download/BhavCopy/Debt/{file_name}
+          variables:
+            file_name:
+              template: 'DEBTBHAVCOPY{run_date:ddMMyyyy}.zip'
+        response:
+          format: zip
+          extraction:
+            member_path: 'icdm{run_date:ddMMyyyy}.csv'
+            format: csv
+            filename_template: '{exchangeName}_icdm{run_date:ddMMyyyy}.csv'
   - id: nsdl-bond-data
     enabled: true
     dataset_type: urn:bond-platform:dataset:nsdl-security

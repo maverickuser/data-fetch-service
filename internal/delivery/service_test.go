@@ -209,6 +209,34 @@ func TestSubmissionProfilesAndLimits(t *testing.T) {
 	if _, err := BuildSubmission(manifest, ref); err != nil {
 		t.Fatal(err)
 	}
+	manifest.DataSchema = "urn:bond-platform:dataset:bse-icdm-trades"
+	if _, err := BuildSubmission(manifest, ref); err == nil {
+		t.Fatal("icdm URN accepted from daily-bhavcopy")
+	}
+	manifest.Data.EventType = "daily-icdm"
+	icdm, err := BuildSubmission(manifest, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var icdmEvent Submission
+	if err := json.Unmarshal(icdm, &icdmEvent); err != nil || icdmEvent.DataSchema != "urn:bond-platform:dataset:bse-icdm-trades" || icdmEvent.Data.EventType != "daily-icdm" || icdmEvent.Subject != "exchange/BSE/trade-date/2026-09-21" || icdmEvent.Data.Inputs["tradeDate"] != "2026-09-21" {
+		t.Fatal(icdmEvent, err)
+	}
+	manifest.Subject = "exchange/BSE/trade-date/2026-09-22"
+	if _, err := BuildSubmission(manifest, ref); err == nil {
+		t.Fatal("icdm subject mismatch accepted")
+	}
+	manifest.Subject = "exchange/BSE/trade-date/2026-09-21"
+	manifest.Data.Inputs["extra"] = "x"
+	if _, err := BuildSubmission(manifest, ref); err == nil {
+		t.Fatal("icdm extra input accepted")
+	}
+	delete(manifest.Data.Inputs, "extra")
+	manifest.DataSchema = "urn:bond-platform:dataset:bse-debt-trades"
+	if _, err := BuildSubmission(manifest, ref); err == nil {
+		t.Fatal("bhavcopy URN accepted from daily-icdm")
+	}
+	manifest.Data.EventType = "daily-bhavcopy"
 	manifest.Data.Inputs["exchangeName"] = "NSE"
 	if _, err := BuildSubmission(manifest, ref); err == nil {
 		t.Fatal("non-BSE processor profile accepted")

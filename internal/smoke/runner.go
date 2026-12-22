@@ -19,8 +19,6 @@ const (
 	bseEvent     = "daily-bhavcopy"
 	nsdlEvent    = "nsdl-bond-data"
 	smokeSource  = "urn:data-fetch-service:smoke"
-	scheduleName = "data-fetch-service-daily-bhavcopy"
-	scheduleCron = "cron(0 20 ? * MON-FRI *)"
 	scheduleZone = "Asia/Kolkata"
 	notFoundCode = "SOURCE_NOT_FOUND"
 	maxBodyBytes = 2 << 20
@@ -29,7 +27,12 @@ const (
 var (
 	isinPattern = regexp.MustCompile(`^[A-Z0-9]{12}$`)
 	idPattern   = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
-	nsdlJobs    = []string{"isin-details", "instrument-details", "coupon-details", "redemptions", "listings", "credit-ratings"}
+	// schedules are the deployed source schedules and their agreed expressions (decision 0006).
+	schedules = []struct{ name, cron string }{
+		{"data-fetch-service-daily-bhavcopy", "cron(0 20 ? * MON-FRI *)"},
+		{"data-fetch-service-daily-icdm", "cron(5 20 ? * MON-FRI *)"},
+	}
+	nsdlJobs = []string{"isin-details", "instrument-details", "coupon-details", "redemptions", "listings", "credit-ratings"}
 )
 
 // HTTPClient calls the deployed service API.
@@ -177,14 +180,16 @@ func CandidateDates(start time.Time, fallbacks int) []time.Time {
 	return dates
 }
 
-// schedule verifies the deployed BSE schedule without waiting for it to fire.
+// schedule verifies both deployed BSE schedules without waiting for them to fire.
 func (r *Runner) schedule(ctx context.Context, report *Report) error {
-	deployed, err := r.Schedules.Get(ctx, scheduleName)
-	if err != nil {
-		return fmt.Errorf("smoke schedule: %w", err)
-	}
-	if deployed.Expression != scheduleCron || deployed.Timezone != scheduleZone || deployed.State != "ENABLED" {
-		return fmt.Errorf("smoke schedule: deployed %q %q %q differs from the agreed enabled weekday schedule", deployed.Expression, deployed.Timezone, deployed.State)
+	for _, want := range schedules {
+		deployed, err := r.Schedules.Get(ctx, want.name)
+		if err != nil {
+			return fmt.Errorf("smoke schedule %s: %w", want.name, err)
+		}
+		if deployed.Expression != want.cron || deployed.Timezone != scheduleZone || deployed.State != "ENABLED" {
+			return fmt.Errorf("smoke schedule %s: deployed %q %q %q differs from the agreed enabled weekday schedule", want.name, deployed.Expression, deployed.Timezone, deployed.State)
+		}
 	}
 	report.ScheduleVerified = true
 	return nil

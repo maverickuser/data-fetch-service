@@ -41,7 +41,7 @@ func (f *awsFake) GetSchedule(_ context.Context, input *scheduler.GetScheduleInp
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &scheduler.GetScheduleOutput{ScheduleExpression: aws.String(scheduleCron), ScheduleExpressionTimezone: aws.String(scheduleZone), State: schedulertypes.ScheduleStateEnabled}, nil
+	return &scheduler.GetScheduleOutput{ScheduleExpression: aws.String("cron(5 20 ? * MON-FRI *)"), ScheduleExpressionTimezone: aws.String(scheduleZone), State: schedulertypes.ScheduleStateEnabled}, nil
 }
 
 func TestAWSAdaptersUseConfiguredResources(t *testing.T) {
@@ -53,8 +53,8 @@ func TestAWSAdaptersUseConfiguredResources(t *testing.T) {
 	if found, err := objects.Exists(context.Background(), "runs/a/manifest.json"); err != nil || !found || fake.bucket != "artifacts" || fake.key != "runs/a/manifest.json" {
 		t.Fatal(fake, found, err)
 	}
-	schedule, err := (SchedulerSchedules{Client: fake}).Get(context.Background(), scheduleName)
-	if err != nil || fake.name != scheduleName || schedule != (Schedule{Expression: scheduleCron, Timezone: scheduleZone, State: "ENABLED"}) {
+	schedule, err := (SchedulerSchedules{Client: fake}).Get(context.Background(), "data-fetch-service-daily-icdm")
+	if err != nil || fake.name != "data-fetch-service-daily-icdm" || schedule != (Schedule{Expression: "cron(5 20 ? * MON-FRI *)", Timezone: scheduleZone, State: "ENABLED"}) {
 		t.Fatal(schedule, err)
 	}
 }

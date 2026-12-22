@@ -40,6 +40,12 @@ type Submission struct {
 	Data            SubmissionData `json:"data"`
 }
 
+// bseDatasetEvents pairs each BSE dataset URN with the one event allowed to submit it.
+var bseDatasetEvents = map[string]string{
+	"urn:bond-platform:dataset:bse-debt-trades": "daily-bhavcopy",
+	"urn:bond-platform:dataset:bse-icdm-trades": "daily-icdm",
+}
+
 // BuildSubmission validates manifest metadata against the processor's dataset profile.
 func BuildSubmission(manifest pull.Manifest, ref Reference) ([]byte, error) {
 	if !validRunID(manifest.Data.RunID) || ref.Bucket == "" || ref.Key != "runs/"+manifest.Data.RunID+"/manifest.json" || manifest.SpecVersion != "1.0" || manifest.ID != "urn:bond-platform:manifest:"+manifest.Data.RunID || manifest.Source != "urn:bond-platform:service:data-fetch-service" || manifest.Type != "com.bondplatform.dataset.manifest.v1" || manifest.DataContentType != "application/json" || manifest.Time.IsZero() || manifest.Data.SchemaVersion != 1 || manifest.Data.EventID == "" || manifest.Data.ConfigRevision == "" || len(manifest.Data.DatasetFingerprint) != 71 || !strings.HasPrefix(manifest.Data.DatasetFingerprint, "sha256:") || len(manifest.Data.Files) == 0 {
@@ -51,10 +57,10 @@ func BuildSubmission(manifest pull.Manifest, ref Reference) ([]byte, error) {
 		}
 	}
 	switch manifest.DataSchema {
-	case "urn:bond-platform:dataset:bse-debt-trades":
+	case "urn:bond-platform:dataset:bse-debt-trades", "urn:bond-platform:dataset:bse-icdm-trades":
 		date := manifest.Data.Inputs["tradeDate"]
 		parsed, err := time.Parse("2006-01-02", date)
-		if err != nil || parsed.Format("2006-01-02") != date || manifest.Data.EventType != "daily-bhavcopy" || manifest.Data.Inputs["exchangeName"] != "BSE" || len(manifest.Data.Inputs) != 2 || manifest.Subject != "exchange/BSE/trade-date/"+date {
+		if err != nil || parsed.Format("2006-01-02") != date || manifest.Data.EventType != bseDatasetEvents[manifest.DataSchema] || manifest.Data.Inputs["exchangeName"] != "BSE" || len(manifest.Data.Inputs) != 2 || manifest.Subject != "exchange/BSE/trade-date/"+date {
 			return nil, fmt.Errorf("invalid BSE subject or inputs")
 		}
 	case "urn:bond-platform:dataset:nsdl-security":

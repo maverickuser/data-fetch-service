@@ -18,6 +18,13 @@ import (
 
 var safeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
+// eventDatasets pairs each known event with the only dataset URN the processor accepts for it.
+var eventDatasets = map[string]string{
+	"daily-bhavcopy": "urn:bond-platform:dataset:bse-debt-trades",
+	"daily-icdm":     "urn:bond-platform:dataset:bse-icdm-trades",
+	"nsdl-bond-data": "urn:bond-platform:dataset:nsdl-security",
+}
+
 // Config is the complete effective service configuration after overlays.
 type Config struct {
 	DeploymentCommit string     `yaml:"deployment_commit,omitempty" json:"deployment_commit"`
@@ -259,7 +266,7 @@ func (c Config) Validate() error {
 			return fmt.Errorf("invalid or duplicate event id %q", event.ID)
 		}
 		events[event.ID] = true
-		if (event.ID == "daily-bhavcopy" && event.DatasetType != "urn:bond-platform:dataset:bse-debt-trades") || (event.ID == "nsdl-bond-data" && event.DatasetType != "urn:bond-platform:dataset:nsdl-security") {
+		if want, known := eventDatasets[event.ID]; known && event.DatasetType != want {
 			return errors.New("dataset URN does not match event")
 		}
 		if !strings.HasPrefix(event.DatasetType, "urn:bond-platform:dataset:") {

@@ -25,8 +25,9 @@ type fakeService struct {
 	keys         map[string]string
 	requests     map[string]string
 	missing      map[string]bool
-	schedule     Schedule
+	schedules    map[string]Schedule
 	scheduleErr  error
+	scheduleGets []string
 	sendErr      error
 	existsErr    error
 	transportErr map[string]error
@@ -55,7 +56,10 @@ type fakeRun struct {
 
 func newFake(t *testing.T, now time.Time) *fakeService {
 	return &fakeService{t: t, now: now, bse: map[string]string{}, runs: map[string]*fakeRun{}, keys: map[string]string{}, requests: map[string]string{}, missing: map[string]bool{},
-		schedule: Schedule{Expression: scheduleCron, Timezone: scheduleZone, State: "ENABLED"}, transportErr: map[string]error{}, status: map[string]int{}, raw: map[string]string{}, deliveryCode: "ACCEPTED", forcedPhase: "completed"}
+		schedules: map[string]Schedule{
+			"data-fetch-service-daily-bhavcopy": {Expression: "cron(0 20 ? * MON-FRI *)", Timezone: scheduleZone, State: "ENABLED"},
+			"data-fetch-service-daily-icdm":     {Expression: "cron(5 20 ? * MON-FRI *)", Timezone: scheduleZone, State: "ENABLED"},
+		}, transportErr: map[string]error{}, status: map[string]int{}, raw: map[string]string{}, deliveryCode: "ACCEPTED", forcedPhase: "completed"}
 }
 
 func (f *fakeService) runner() *Runner {
@@ -67,8 +71,20 @@ func (f *fakeService) runner() *Runner {
 		}}
 }
 
-func (f *fakeService) Get(context.Context, string) (Schedule, error) {
-	return f.schedule, f.scheduleErr
+func (f *fakeService) Get(_ context.Context, name string) (Schedule, error) {
+	f.scheduleGets = append(f.scheduleGets, name)
+	schedule, found := f.schedules[name]
+	if !found && f.scheduleErr == nil {
+		return Schedule{}, errors.New("ResourceNotFoundException")
+	}
+	return schedule, f.scheduleErr
+}
+
+// setSchedule changes one field set of a fake deployed schedule.
+func (f *fakeService) setSchedule(name string, change func(*Schedule)) {
+	schedule := f.schedules[name]
+	change(&schedule)
+	f.schedules[name] = schedule
 }
 
 func (f *fakeService) Exists(_ context.Context, key string) (bool, error) {
@@ -227,6 +243,9 @@ func TestSuitePassesAgainstHealthyDeployment(t *testing.T) {
 	fake := newFake(t, ist(2026, 9, 21, 21))
 	fake.pending, fake.unresolved, fake.extraPages = 2, 2, true
 	report, err := fake.runner().Run(context.Background())
+	if !reflect.DeepEqual(fake.scheduleGets, []string{"data-fetch-service-daily-bhavcopy", "data-fetch-service-daily-icdm"}) {
+		t.Fatalf("schedules checked: %v", fake.scheduleGets)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,15 +387,29 @@ func TestSuiteFailsWithDiagnostics(t *testing.T) {
 		change func(*fakeService, *Runner)
 		want   string
 	}{
-		"schedule read":       {func(f *fakeService, _ *Runner) { f.scheduleErr = broken }, "smoke schedule"},
-		"schedule disabled":   {func(f *fakeService, _ *Runner) { f.schedule.State = "DISABLED" }, "differs"},
-		"schedule expression": {func(f *fakeService, _ *Runner) { f.schedule.Expression = "rate(1 day)" }, "differs"},
-		"admission transport": {func(f *fakeService, _ *Runner) { f.transportErr["/v1/events/"+bseEvent] = broken }, "smoke BSE"},
-		"admission rejected":  {func(f *fakeService, _ *Runner) { f.status["/v1/events/"+bseEvent] = 400 }, "HTTP 400"},
-		"admission replay":    {func(f *fakeService, _ *Runner) { f.raw["/v1/events/"+bseEvent] = `{"run_id":""}` }, "HTTP 200"},
-		"run read":            {func(f *fakeService, _ *Runner) { f.status["/v1/runs/run_1"] = 503 }, "HTTP 503"},
-		"run invalid json":    {func(f *fakeService, _ *Runner) { f.raw["/v1/runs/run_1"] = `{` }, "invalid JSON"},
-		"poll deadline":       {func(f *fakeService, _ *Runner) { f.pending = 1000 }, "did not finish"},
+		"schedule read": {func(f *fakeService, _ *Runner) { f.scheduleErr = broken }, "smoke schedule"},
+		"schedule disabled": {func(f *fakeService, _ *Runner) {
+			f.setSchedule("data-fetch-service-daily-bhavcopy", func(s *Schedule) { s.State = "DISABLED" })
+		}, "differs"},
+		"schedule expression": {func(f *fakeService, _ *Runner) {
+			f.setSchedule("data-fetch-service-daily-bhavcopy", func(s *Schedule) { s.Expression = "rate(1 day)" })
+		}, "differs"},
+		"icdm schedule disabled": {func(f *fakeService, _ *Runner) {
+			f.setSchedule("data-fetch-service-daily-icdm", func(s *Schedule) { s.State = "DISABLED" })
+		}, "data-fetch-service-daily-icdm"},
+		"icdm schedule at bhavcopy time": {func(f *fakeService, _ *Runner) {
+			f.setSchedule("data-fetch-service-daily-icdm", func(s *Schedule) { s.Expression = "cron(0 20 ? * MON-FRI *)" })
+		}, "differs"},
+		"icdm schedule zone": {func(f *fakeService, _ *Runner) {
+			f.setSchedule("data-fetch-service-daily-icdm", func(s *Schedule) { s.Timezone = "UTC" })
+		}, "differs"},
+		"icdm schedule missing": {func(f *fakeService, _ *Runner) { delete(f.schedules, "data-fetch-service-daily-icdm") }, "smoke schedule data-fetch-service-daily-icdm"},
+		"admission transport":   {func(f *fakeService, _ *Runner) { f.transportErr["/v1/events/"+bseEvent] = broken }, "smoke BSE"},
+		"admission rejected":    {func(f *fakeService, _ *Runner) { f.status["/v1/events/"+bseEvent] = 400 }, "HTTP 400"},
+		"admission replay":      {func(f *fakeService, _ *Runner) { f.raw["/v1/events/"+bseEvent] = `{"run_id":""}` }, "HTTP 200"},
+		"run read":              {func(f *fakeService, _ *Runner) { f.status["/v1/runs/run_1"] = 503 }, "HTTP 503"},
+		"run invalid json":      {func(f *fakeService, _ *Runner) { f.raw["/v1/runs/run_1"] = `{` }, "invalid JSON"},
+		"poll deadline":         {func(f *fakeService, _ *Runner) { f.pending = 1000 }, "did not finish"},
 		"sleep canceled": {func(f *fakeService, r *Runner) {
 			f.pending = 1000
 			r.Sleep = func(context.Context, time.Duration) error { return context.Canceled }
