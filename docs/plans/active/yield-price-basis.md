@@ -38,16 +38,18 @@ Mirrored from the lead plan: G1 approved 2026-12-22; G2 approved 2026-12-22; G3 
 
 Task DAG source of truth: data-processing-service's [tasks.json](https://github.com/maverickuser/data-processing-service/blob/main/docs/plans/active/yield-price-basis/tasks.json) (one DAG for all three repositories) and its plan's "Task DAG" section, which holds the full graph, the waves and the cross-repository merge order. G3 pending.
 
-This repository's tasks: F-0 (design, this PR), F-1 (the `daily-icdm` event; `S-FETCH`, depends on F-0 and on data-processing-service's D-1b2 being merged and deployed, Deploy and Smoke green on its merge SHA), R-FETCH and R-ICDM-BACKFILL (owner steps), F-2 (close; `S-FETCH-CLOSE`, depends on R-FETCH). Estimated production lines: F-1 about 220.
+This repository's tasks: F-0 (design, this PR), F-1 (the `daily-icdm` event; `S-FETCH`, depends on F-0 and on data-processing-service's D-1b2 being merged and deployed, Deploy and Smoke green on its merge SHA), R-FETCH and R-ICDM-BACKFILL (owner steps), F-2 (close; `S-FETCH-CLOSE`, depends on R-FETCH and R-ICDM-BACKFILL). Estimated production lines: F-1 about 220.
 
 ```text
 wave 1: D-0 (data-processing-service), F-0 (data-fetch-service), R-DATA-1 (data-processing-service), W-0 (bond-screener-web)
 
-wave 4: D-2a2 (data-processing-service), F-1 (data-fetch-service)
+wave 4: D-2a3 (data-processing-service), F-1 (data-fetch-service)
 
-wave 5: D-2a3 (data-processing-service), R-FETCH (data-fetch-service)
+wave 5: D-2b1 (data-processing-service), R-FETCH (data-fetch-service)
 
-wave 6: D-2b1 (data-processing-service), F-2 (data-fetch-service), R-ICDM-BACKFILL (data-fetch-service)
+wave 6: R-ICDM-BACKFILL (data-fetch-service)
+
+wave 7: F-2 (data-fetch-service), R-DATA-2 (data-processing-service)
 
 ```
 
@@ -59,7 +61,7 @@ wave 6: D-2b1 (data-processing-service), F-2 (data-fetch-service), R-ICDM-BACKFI
 | `release.yml` (package, plan, apply) | `workflow_dispatch` only | owner's R-FETCH |
 | `aws-integration.yml`, `smoke.yml`, `load-resource.yml`, `destroy.yml` | `workflow_dispatch` only | none |
 
-One PR at a time, squash, each rebased onto `main`; the fetch stack may merge as soon as a PR is approved and its dependencies have merged. F-1 starts only after data-processing-service's D-1b2 has deployed, because that service answers `400` to an unknown dataset and this service treats that as terminal. After F-1 merges, nothing changes in production until the owner runs Release (R-FETCH), which also needs the reprocess dataset filter (LLD 25.2) on data-processing-service `main`. Then R-ICDM-BACKFILL (runbook, "Backfill past days of a dataset"). F-2 follows R-FETCH. Rollback: Release from the earlier commit. Maven Central `429` failures in CI are rerun.
+One PR at a time, squash, each rebased onto `main`; the fetch stack may merge as soon as a PR is approved and its dependencies have merged. F-1 starts only after data-processing-service's D-1b2 has deployed, because that service answers `400` to an unknown dataset and this service treats that as terminal. After F-1 merges, nothing changes in production until the owner runs Release (R-FETCH), which also needs the reprocess dataset filter (LLD 25.2) on data-processing-service `main`. Then R-ICDM-BACKFILL (runbook, "Backfill past days of a dataset"). F-2 follows R-FETCH and R-ICDM-BACKFILL. Rollback: Release from the earlier commit. Spurious CI failures are rerun.
 
 ## Progress log
 
@@ -67,3 +69,4 @@ One PR at a time, squash, each rebased onto `main`; the fetch stack may merge as
 - 2026-12-22: design review round 2: backfill timing aligned with the lead plan.
 - 2026-12-22: design review round 3: the backfill is a required predecessor of the processor's validation; its stored `icdm` files are copied within 30 days.
 - 2026-12-22: task DAG written (`yield-price-basis/tasks.json` in data-processing-service; 25 tasks; G3 pending); merge triggers and procedure recorded.
+- 2026-12-22: G3 critic round 1 addressed: D-1c, D-3b added; test and fixture splits, I-YLD-07 split between D-2a3 and D-2b1, R-RECOMPUTE before D-4, merge conditions, R-VALIDATE outcomes and stop variant, open owner choices Q-B and Q-C; task DAG now 27 tasks.
