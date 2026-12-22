@@ -87,6 +87,8 @@ events:
             member_path: 'icdm{run_date:ddMMyyyy}.csv'
             format: csv
             filename_template: '{exchangeName}_icdm{run_date:ddMMyyyy}.csv'
+            # BSE ends this file with blank lines and a NOTE:- record; accept that footer only here.
+            footer: bseNote
   - id: nsdl-bond-data
     enabled: true
     dataset_type: urn:bond-platform:dataset:nsdl-security

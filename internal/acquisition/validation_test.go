@@ -1,7 +1,9 @@
 package acquisition
 
 import (
+	"bytes"
 	"io"
+	"os"
 	"strings"
 	"testing"
 )
@@ -100,5 +102,68 @@ func (r *repeatedArray) Read(out []byte) (int, error) {
 func TestJSONLargeDocumentWithSmallTokenBudget(t *testing.T) {
 	if err := ValidateJSON(&repeatedArray{remaining: 100000}, 8, 4); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// bseFooterFixture is a trimmed copy of BSE's real icdm01102026.csv: its header, three real
+// rows, and the file's exact trailing blank lines and NOTE:- record.
+func bseFooterFixture(t *testing.T) []byte {
+	t.Helper()
+	data, err := os.ReadFile("testdata/icdm01102026-trimmed.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// Criterion 15: the real icdm footer fails strict validation and passes only under bseNote.
+func TestCSVBSENoteFooterOnTheRealICDMFile(t *testing.T) {
+	data := bseFooterFixture(t)
+	if !bytes.HasSuffix(data, []byte("\r\n\r\n\r\n\r\n\r\nNOTE:-\"Trading price indicates price in per 100 basis\"\r\n")) {
+		t.Fatal("fixture lost the real footer bytes")
+	}
+	if err := ValidateCSV(bytes.NewReader(data), 1024); err == nil || !strings.Contains(err.Error(), "bare \"") {
+		t.Fatalf("strict validation must still reject the footer: %v", err)
+	}
+	if err := ValidateCSVFooter(bytes.NewReader(data), 1024, FooterBSENote); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Criterion 15: the footer rule accepts only a trailing blank/NOTE:- block after data.
+func TestCSVBSENoteFooterBoundaries(t *testing.T) {
+	note := "NOTE:-\"Trading price indicates price in per 100 basis\""
+	for _, valid := range []string{
+		"a,b\n1,2\n",
+		"a,b\r\n1,2\r\n\r\n" + note + "\r\n",
+		"a,b\n1,2\n" + note,
+		"a,b\n1,2\n" + note + "\n\n" + note + "\n\r\n",
+		"\xef\xbb\xbfa,b\n1,2\n" + note + "\n",
+	} {
+		if err := ValidateCSVFooter(strings.NewReader(valid), 1024, FooterBSENote); err != nil {
+			t.Fatalf("%q: %v", valid, err)
+		}
+	}
+	for name, bad := range map[string]string{
+		"only footer":       note + "\r\n",
+		"blank then footer": "\r\n\r\n" + note + "\r\n",
+		"data after note":   "a,b\n" + note + "\n1,2\n",
+		"other line":        "a,b\n1,2\n" + note + "\nfooter\n",
+		"note with comma":   "a,b\n1,2\nNOTE:-x,y\n",
+		"note mid record":   "a,b\n1,NOTE:-\"x\"\n",
+		"bare carriage":     "a,b\n1,2\n" + note + "\rjunk\n",
+		"strict rules stay": "a,b\n1\n" + note + "\n",
+		"html":              "<html>NOTE:-</html>",
+		"footer limit":      "a,b\n1,2\nNOTE:-" + strings.Repeat("x", 2000) + "\n",
+	} {
+		if err := ValidateCSVFooter(strings.NewReader(bad), 1024, FooterBSENote); err == nil {
+			t.Fatalf("%s accepted", name)
+		}
+	}
+	if err := ValidateCSVFooter(strings.NewReader("a,b\n"), 1024, "other"); err == nil {
+		t.Fatal("unknown footer rule accepted")
+	}
+	if err := ValidateCSVFooter(io.MultiReader(strings.NewReader("a,b\n1,2\n"+note), brokenReader{}), 1024, FooterBSENote); err == nil {
+		t.Fatal("footer read error ignored")
 	}
 }

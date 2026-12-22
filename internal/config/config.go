@@ -158,6 +158,8 @@ type Extraction struct {
 	MemberPath       string `yaml:"member_path" json:"member_path"`
 	Format           string `yaml:"format" json:"format"`
 	FilenameTemplate string `yaml:"filename_template" json:"filename_template"`
+	// Footer opts an extracted CSV into a trailing-footer rule; only "bseNote" exists.
+	Footer string `yaml:"footer,omitempty" json:"footer,omitempty"`
 }
 
 // Load parses YAML and validates the complete effective configuration.
@@ -328,6 +330,9 @@ func (c Config) Validate() error {
 			}
 			if x := job.Response.Extraction; x != nil && x.Format != "csv" && x.Format != "json" {
 				return errors.New("unsupported extracted format")
+			}
+			if x := job.Response.Extraction; x != nil && x.Footer != "" && (x.Footer != "bseNote" || x.Format != "csv") {
+				return fmt.Errorf("job %s/%s footer must be bseNote on an extracted CSV", event.ID, job.ID)
 			}
 		}
 		if err := validateTemplates(event); err != nil {

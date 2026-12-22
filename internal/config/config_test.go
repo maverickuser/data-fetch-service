@@ -75,6 +75,8 @@ func TestInvalidConfiguration(t *testing.T) {
 		"member":            func(c *Config) { c.Events[0].Jobs[0].Response.Extraction.MemberPath = "" },
 		"extraction":        func(c *Config) { c.Events[0].Jobs[0].Response.Format = "json" },
 		"member format":     func(c *Config) { c.Events[0].Jobs[0].Response.Extraction.Format = "xml" },
+		"footer rule":       func(c *Config) { c.Events[1].Jobs[0].Response.Extraction.Footer = "anyNote" },
+		"footer format":     func(c *Config) { c.Events[1].Jobs[0].Response.Extraction.Format = "json" },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -192,5 +194,28 @@ func TestEventDefaultsApplyEachEventsLimits(t *testing.T) {
 	c.Events[2].Limits = &EventLimits{ContentTypeRetrySeconds: 10}
 	if partial := c.EventDefaults("nsdl-bond-data"); partial.PullConcurrency != c.Defaults.PullConcurrency || partial.ContentTypeRetrySeconds != 10 {
 		t.Fatal("an unset limit must keep the default", partial)
+	}
+}
+
+// Criterion 15 (LLD CSV validation): only daily-icdm opts into BSE's NOTE:- footer rule.
+func TestOnlyDailyICDMResolvesTheBSENoteFooter(t *testing.T) {
+	c := production(t)
+	trigger := time.Date(2026, 10, 1, 14, 30, 0, 0, time.UTC)
+	for id, want := range map[string]string{"daily-icdm": "bseNote", "daily-bhavcopy": ""} {
+		event, _ := c.Event(id)
+		_, jobs, err := event.Resolve(trigger, map[string]any{"exchangeName": "BSE"})
+		if err != nil || len(jobs) != 1 || jobs[0].CSVFooter != want {
+			t.Fatalf("%s footer: %+v %v", id, jobs, err)
+		}
+	}
+	nsdl, _ := c.Event("nsdl-bond-data")
+	_, jobs, err := nsdl.Resolve(trigger, map[string]any{"isin_code": "INE121A07QY9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, job := range jobs {
+		if job.CSVFooter != "" {
+			t.Fatal(job)
+		}
 	}
 }
