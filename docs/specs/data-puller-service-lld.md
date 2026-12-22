@@ -1,6 +1,6 @@
 # Data Puller Service — Low-Level Design
 
-Status: design decisions agreed; implementation and deployment validation outstanding. Updated: 2026-09-26.
+Status: design decisions agreed; implementation and deployment validation outstanding. Updated: 2026-09-26; 2026-12-22 (event `daily-icdm`, [decision 0006](../decisions/0006-deliver-bse-reported-trades.md), accepted at G2 on 2026-12-22: sections 1, 5, 6, 11 and 16).
 
 ## 1. Scope and agreed decisions
 
@@ -20,7 +20,7 @@ This design implements [data-puller-service-spec.md](data-puller-service-spec.md
 | Triggers | EventBridge Scheduler and CloudWatch Events/EventBridge rules → ingress SQS, external SQS messages, manual REST API; normalize to CloudEvents 1.0 |
 | Sources | Public unauthenticated HTTPS GET; no hostname allowlist |
 | Formats | CSV, JSON, or ZIP containing exactly one selected CSV/JSON member |
-| S3 filenames | Preserve source filenames by default; BSE extracted CSV uses `{exchangeName}_fgroup{run_date:ddMMyyyy}.csv`; ISIN-based JSON API outputs use `{isin_code}_{job_id}.json` from event inputs |
+| S3 filenames | Preserve source filenames by default; BSE extracted CSV uses `{exchangeName}_fgroup{run_date:ddMMyyyy}.csv`, and since decision 0006 the reported-trades CSV `{exchangeName}_icdm{run_date:ddMMyyyy}.csv`; ISIN-based JSON API outputs use `{isin_code}_{job_id}.json` from event inputs |
 | Event completion | All required downloads must succeed before downstream handoff |
 | Downstream interface | One asynchronous HTTP request containing a complete event manifest location |
 | Service success | Processor returns HTTP 202; no processing completion callback |
@@ -264,6 +264,38 @@ events:
             member_path: "fgroup{run_date:ddMMyyyy}.csv"
             format: csv
             filename_template: "{exchangeName}_fgroup{run_date:ddMMyyyy}.csv"
+  - id: daily-icdm                       # decision 0006: BSE's reported trades, same archive
+    enabled: true
+    dataset_type: urn:bond-platform:dataset:bse-icdm-trades
+    timezone: Asia/Kolkata
+    inputs:
+      exchangeName:
+        type: string
+        required: true
+        pattern: "^[A-Za-z0-9-]+$"
+      run_date:
+        type: date
+        default: trigger_date
+    schedule:
+      enabled: true
+      expression: "cron(5 20 ? * MON-FRI *)" # five minutes after daily-bhavcopy
+      timezone: Asia/Kolkata
+      inputs:
+        exchangeName: BSE
+    jobs:
+      - id: icdm-trades
+        request:
+          method: GET
+          url_template: "https://www.bseindia.com/download/BhavCopy/Debt/{file_name}"
+          variables:
+            file_name:
+              template: "DEBTBHAVCOPY{run_date:ddMMyyyy}.zip"
+        response:
+          format: zip
+          extraction:
+            member_path: "icdm{run_date:ddMMyyyy}.csv"
+            format: csv
+            filename_template: "{exchangeName}_icdm{run_date:ddMMyyyy}.csv"
   - id: nsdl-bond-data
     enabled: true
     dataset_type: urn:bond-platform:dataset:nsdl-security
@@ -325,6 +357,7 @@ Agreed initial event scope and trigger assignment:
 |---|---|---|
 | `daily-bhavcopy` | EventBridge Scheduler → ingress SQS at 20:00 IST, Monday through Friday | Resolve `run_date` from scheduled time in `Asia/Kolkata`; pull the BSE debt bhavcopy. Use `cron(0 20 ? * MON-FRI *)` with timezone `Asia/Kolkata` and flexible time window disabled. This weekday schedule does not exclude exchange holidays. |
 | `nsdl-bond-data` | External CloudEvents message in ingress SQS; no recurring schedule | Require `data.inputs.isin_code`; execute the complete configured NSDL API job set for that ISIN and store separate JSON files named with the ISIN and job suffix. |
+| `daily-icdm` (decision 0006) | EventBridge Scheduler → ingress SQS at 20:05 IST, Monday through Friday (`cron(5 20 ? * MON-FRI *)`, `Asia/Kolkata`) | As `daily-bhavcopy`, from the same archive URL, but extracts the `icdm` member: BSE's reported over-the-counter trades, which data-processing-service uses to decide whether a bond's `fgroup` close includes accrued interest. An independent event: its own run, deduplication baseline, manifest and processor job, so a missing `icdm` member or a failed run never affects `daily-bhavcopy`. The same holiday policy applies (404 is final; a manual run with the original `run_date` recovers). |
 
 Manual run/rerun APIs remain available for both events. The NSDL configuration above includes all six jobs from the functional specification, each producing a separate ISIN-prefixed JSON file. A single-job event follows exactly the same lifecycle as a multi-job event.
 
@@ -352,7 +385,9 @@ Agreed: keep the processor URL configurable through `processor.url` in the versi
 
 The BSE download URL is repository-managed configuration: combine `request.url_template` with `file_name`, rendered from the resolved `run_date`. Use the scheduled occurrence's Asia/Kolkata date, not the worker's current date; manual runs can supply a historical `run_date`. The agreed source pattern is `https://www.bseindia.com/download/BhavCopy/Debt/DEBTBHAVCOPY{run_date:ddMMyyyy}.zip`. For 21 September 2026 this resolves to `DEBTBHAVCOPY21092026.zip`. Preserve the archive filename in S3; prefix the extracted CSV filename with the event's `exchangeName`.
 
-The supplied 21 September archive was downloaded and inspected: it contains `fgroup21092026.csv`, `icdm21092026.csv`, and `wdm21092026.csv`. Agreed selection: extract only `fgroup{run_date:ddMMyyyy}.csv`, using the same resolved run date as the archive URL. Store it as `{exchangeName}_fgroup{run_date:ddMMyyyy}.csv`, taking `exchangeName` from the event inputs and preserving its case. The BSE event manifest contains exactly one processing file entry, referencing the extracted fgroup CSV; exclude the archive, icdm, and wdm files from processing inputs. If the exact fgroup member is missing, fail the job under the existing ZIP selection policy.
+The supplied 21 September archive was downloaded and inspected: it contains `fgroup21092026.csv`, `icdm21092026.csv`, and `wdm21092026.csv`. Agreed selection for `daily-bhavcopy`: extract only `fgroup{run_date:ddMMyyyy}.csv`, using the same resolved run date as the archive URL, and store it as `{exchangeName}_fgroup{run_date:ddMMyyyy}.csv`, taking `exchangeName` from the event inputs and preserving its case. Its manifest contains exactly one processing file entry, referencing the extracted fgroup CSV; the archive, icdm, and wdm files are not processing inputs of this event. If the exact fgroup member is missing, the job fails under the existing ZIP selection policy.
+
+Agreed selection for `daily-icdm` (decision 0006): the same archive and run date; extract only `icdm{run_date:ddMMyyyy}.csv` and store it as `{exchangeName}_icdm{run_date:ddMMyyyy}.csv` with the same input and case rules. Its manifest contains exactly one processing file entry, referencing the extracted icdm CSV, and nothing else. If the exact icdm member is missing, that job fails under the same policy; the `daily-bhavcopy` run of the same date is a separate run and is unaffected. The file's trailing blank lines and `NOTE:-` record are delivered as BSE wrote them; data-processing-service's contract skips them.
 
 Per-event limits ([decision 0005](../decisions/0005-pace-nsdl-under-bot-protection.md)). An event may override `pull_concurrency` (0–10; 0 keeps the default) and `content_type_retry_seconds` (0–300) under `limits:`; a run uses its event's values, pinned in the admitted snapshot. `nsdl-bond-data` sets `pull_concurrency: 1` and `content_type_retry_seconds: 45`, because NSDL's bot protection answers a burst of requests with an HTML page. With a positive `content_type_retry_seconds`, a response whose media type is wrong or missing for a CSV, JSON or ZIP job is a retryable `SOURCE_CONTENT_TYPE` source failure, retried no sooner than that wait within `source_max_attempts`; without it the failure stays final, so BSE, which sets none, still fails at once on a holiday's missing file. Limits apply to runs admitted after the release that carries them. `pull_concurrency` bounds one run; the Pull queue's `maximum_concurrency` bounds the service. An NSDL run that overruns the 840-second pull budget is interrupted and retried like any other (decision 0005).
 
@@ -680,10 +715,11 @@ The v1 dataset-type mapping is fixed and validated at admission:
 |---|---|---|
 | `urn:bond-platform:dataset:nsdl-security` | `nsdl-bond-data` | Six ISIN-prefixed JSON files |
 | `urn:bond-platform:dataset:bse-debt-trades` | `daily-bhavcopy` | One exchange-prefixed BSE fgroup CSV |
+| `urn:bond-platform:dataset:bse-icdm-trades` (decision 0006) | `daily-icdm` | One exchange-prefixed BSE icdm CSV, `{exchangeName}_icdm{ddMMyyyy}.csv`, with the same `inputs` (`exchangeName`, `tradeDate`) and subject (`exchange/BSE/trade-date/{tradeDate}`) as the bhavcopy |
 
 The `dataschema` URN identifies the dataset meaning and processor rule family. The initial URNs are immutable v1 contracts; an incompatible revision gets a new URN. It is the only contract selector and is present once at the CloudEvent level; file entries never carry a `processing_contract`. `data.dataset_fingerprint` identifies the exact downloaded content set. `id` identifies one immutable manifest event/run; it is not reused across different runs.
 
-For the BSE debt bhavcopy event, the manifest has one processing file entry. The selected member is `fgroup{ddMMyyyy}.csv`, stored under the exchange-prefixed name; the ZIP archive and the `icdm`/`wdm` members are not processing inputs. The archive and selected-member values are retained as lineage metadata so the pull can be audited without expanding `files[]`:
+For the BSE debt bhavcopy event, the manifest has one processing file entry. The selected member is `fgroup{ddMMyyyy}.csv`, stored under the exchange-prefixed name; the ZIP archive and the `icdm`/`wdm` members are not processing inputs of this event. The `daily-icdm` event's manifest is built the same way with `icdm{ddMMyyyy}.csv` as its one entry (`manifestInputs` and the delivery's submission profile accept it with the BSE input and subject rules; decision 0006). The archive and selected-member values are retained as lineage metadata so the pull can be audited without expanding `files[]`:
 
 ```json
 {
@@ -969,6 +1005,7 @@ Tests should target failure behaviour and externally observable contracts:
 11. Load tests measure peak memory, temporary disk, CPU duration, and group completion time with large ZIPs and slow endpoints before raising limits.
 12. Kill Pull Lambda during multiple jobs and across each retry-transition write: verify one child per failed execution, no overlapping owners, preserved dates/inputs, at most four executions, followable parent/child history, and no partial delivery. Confirm 404/validation failures do not enter this retry chain.
 13. Validate IAM, SQS redelivery, S3 conditional-write conflicts, and lifecycle configuration against a disposable AWS environment; local emulation alone is insufficient for those guarantees.
+14. Decision 0006 (`daily-icdm`): the configuration check accepts the event only with dataset `urn:bond-platform:dataset:bse-icdm-trades`; a run extracts exactly `icdm{ddMMyyyy}.csv` and stores `BSE_icdm{ddMMyyyy}.csv`, its manifest holds that one file with the BSE inputs and subject, and the submission names the new URN and `daily-icdm`; a manifest with another file name, a second file, or the fgroup file is refused; an archive without the `icdm` member fails the run (missing member) and leaves `daily-bhavcopy`'s run and baseline untouched; the two events' fingerprints and baselines are independent; Terraform creates two schedules (the precondition accepts exactly `daily-bhavcopy` at 20:00 and `daily-icdm` at 20:05 IST, both `exchangeName: BSE`), both governed by `enable_bse_schedule`; the smoke runner checks both schedules; the client OpenAPI 1.1.0 lists `daily-icdm`.
 
 ## 17. Remaining deployment inputs
 
