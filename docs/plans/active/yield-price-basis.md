@@ -9,7 +9,7 @@ Goal: deliver the `icdm` member of the daily BSE debt archive to data-processing
 
 ## Gates
 
-Mirrored from the lead plan: G1 approved 2026-12-22; G2 pending; G3 pending.
+Mirrored from the lead plan: G1 approved 2026-12-22; G2 pending; G3 pending. Revised 2026-12-22 after design review round 1 (selection text of LLD section 5 split per event; backfill start; release condition).
 
 ## Tasks, in merge order
 
@@ -25,8 +25,8 @@ Mirrored from the lead plan: G1 approved 2026-12-22; G2 pending; G3 pending.
    - `make sync-processing-docs` from data-processing-service `main` (submission OpenAPI 1.1.0 and LLD section 26);
    - AGENTS.md: the BSE invariant names both files.
    Tests: unit tests in `internal/config`, `internal/pull`, `internal/delivery`, `internal/api`, `internal/smoke`; the `make test-integration` composition test of a ZIP with three members producing the `icdm` manifest; mocked `terraform test` (LLD 16, criterion 14). Merge triggers `quality.yml` only.
-3. **R-FETCH (owner)**: Actions, Release (`release.yml`: package, plan, apply) from `main`. With `ENABLE_BSE_SCHEDULE` set as today, the new schedule is enabled. Check the next weekday's 20:05 IST run reaches `completed` and data-processing-service shows its job `COMPLETED`.
-4. **R-ICDM-BACKFILL (owner)**: one `daily-icdm` run per weekday from 2026-10-13 to the day before R-FETCH, one at a time ([runbook](../../runbook.md), "Backfill past days of a dataset").
+3. **R-FETCH (owner)**: Actions, Release (`release.yml`: package, plan, apply) from `main`, once data-processing-service's D-1b is deployed and its reprocess selection by dataset (its LLD 25.2) is on its `main` (lead plan, cross-branch items). With `ENABLE_BSE_SCHEDULE` set as today, the new schedule is enabled. Check the next weekday's 20:05 IST run reaches `completed` and data-processing-service shows its job `COMPLETED`.
+4. **R-ICDM-BACKFILL (owner)**: one `daily-icdm` run per weekday from the earliest BSE trade date data-processing-service stores (`pending`: the owner reads it there first) to the day before R-FETCH, one at a time ([runbook](../../runbook.md), "Backfill past days of a dataset").
 5. **F-2 Close**: move this plan to `docs/plans/completed/` and record the release in `implementation-status.md`.
 
 ## PRs
