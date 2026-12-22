@@ -18,6 +18,7 @@ type ResolvedJob struct {
 	Filename       string `json:"filename,omitempty"` // Empty until acquisition selects a response header or job-ID fallback.
 	MemberPath     string `json:"member_path,omitempty"`
 	Format         string `json:"format"`
+	CSVFooter      string `json:"csv_footer,omitempty"` // Opt-in footer rule of an extracted CSV.
 }
 
 // Resolve validates a fresh copy of inputs and resolves all jobs without I/O.
@@ -146,9 +147,9 @@ func resolveJob(job Job, inputs map[string]string, date time.Time) (ResolvedJob,
 	if !safeFilename(sourceFilename, job.Response.Format) {
 		sourceFilename = ""
 	}
-	format, name, member := job.Response.Format, job.Response.FilenameTemplate, ""
+	format, name, member, footer := job.Response.Format, job.Response.FilenameTemplate, "", ""
 	if x := job.Response.Extraction; x != nil {
-		format, name = x.Format, x.FilenameTemplate
+		format, name, footer = x.Format, x.FilenameTemplate, x.Footer
 		member, err = RenderTemplate(x.MemberPath, values, date)
 		if err != nil {
 			return ResolvedJob{}, err
@@ -173,7 +174,7 @@ func resolveJob(job Job, inputs map[string]string, date time.Time) (ResolvedJob,
 	if strings.HasSuffix(strings.ToLower(u.Path), ".zip") && job.Response.Format != "zip" {
 		return ResolvedJob{}, fmt.Errorf("ZIP URL requires extraction")
 	}
-	return ResolvedJob{ID: job.ID, URL: u.String(), SourceFilename: sourceFilename, Filename: name, MemberPath: member, Format: format}, nil
+	return ResolvedJob{ID: job.ID, URL: u.String(), SourceFilename: sourceFilename, Filename: name, MemberPath: member, Format: format, CSVFooter: footer}, nil
 }
 
 // safeMember rejects traversal, absolute paths and platform-specific separators.

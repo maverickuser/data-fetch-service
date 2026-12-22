@@ -44,7 +44,7 @@ func UploadValidated(ctx context.Context, storage Storage, key, format string, s
 		case "json":
 			err = ValidateJSON(input, limits.MaxTokenBytes, limits.MaxJSONDepth)
 		case "csv":
-			err = ValidateCSV(input, limits.MaxTokenBytes)
+			err = ValidateCSVFooter(input, limits.MaxTokenBytes, limits.CSVFooter)
 		default:
 			err = fmt.Errorf("unsupported validation format")
 		}

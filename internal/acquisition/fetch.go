@@ -126,7 +126,9 @@ func (f *Fetcher) once(ctx context.Context, runID string, job config.ResolvedJob
 	if err != nil {
 		return Result{}, status, err
 	}
-	result.Artifact, err = UploadValidated(ctx, f.Storage, key, job.Format, input, f.Limits)
+	memberLimits := f.Limits
+	memberLimits.CSVFooter = job.CSVFooter
+	result.Artifact, err = UploadValidated(ctx, f.Storage, key, job.Format, input, memberLimits)
 	if err != nil {
 		return Result{}, status, err
 	}

@@ -14,6 +14,8 @@ type Limits struct {
 	UserAgent                                                               string
 	// ContentTypeRetryAfter, when positive, retries a response of the wrong media type no sooner than this.
 	ContentTypeRetryAfter time.Duration
+	// CSVFooter is the job's opt-in CSV footer rule ("" or FooterBSENote), set per job by the fetcher.
+	CSVFooter string
 }
 
 // Artifact describes a completely uploaded object and the hash of its unchanged bytes.

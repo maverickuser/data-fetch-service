@@ -1,6 +1,7 @@
 package acquisition
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -194,5 +195,33 @@ func TestFetchRetriesAWrongMediaTypeAfterTheEventsWait(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Criterion 15: the icdm member is stored byte-identical with its footer only when the job opts in.
+func TestFetchICDMKeepsTheBSENoteFooterOnlyWhenTheJobOptsIn(t *testing.T) {
+	member, err := os.ReadFile("testdata/icdm01102026-trimmed.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buffer bytes.Buffer
+	writer := zip.NewWriter(&buffer)
+	entry, err := writer.Create("icdm01102026.csv")
+	if err == nil {
+		_, err = entry.Write(member)
+	}
+	if err != nil || writer.Close() != nil {
+		t.Fatal(err)
+	}
+	job := config.ResolvedJob{ID: "icdm-trades", URL: "https://example.com/DEBTBHAVCOPY01102026.zip", Filename: "BSE_icdm01102026.csv", MemberPath: "icdm01102026.csv", Format: "csv"}
+	f, _, _ := fetchFixture(t, buffer.Bytes(), []int{200})
+	if _, err := f.Fetch(context.Background(), "run-1", job); err == nil {
+		t.Fatal("job without the footer rule accepted the footer")
+	}
+	job.CSVFooter = FooterBSENote
+	f, _, objects := fetchFixture(t, buffer.Bytes(), []int{200})
+	result, err := f.Fetch(context.Background(), "run-1", job)
+	if err != nil || !bytes.Equal(objects[result.Artifact.Key], member) || f.Limits.CSVFooter != "" {
+		t.Fatal(result, err)
 	}
 }
