@@ -1,6 +1,6 @@
 # Yield price basis (fetch part)
 
-Status: design proposed for G2 (2026-12-22). Decision record: [0006](../../decisions/0006-deliver-bse-reported-trades.md).
+Status: design approved at G2 (2026-12-22). Decision record: [0006](../../decisions/0006-deliver-bse-reported-trades.md).
 
 Goal: deliver the `icdm` member of the daily BSE debt archive to data-processing-service as its own event, `daily-icdm`, so that service can decide whether each bond's `fgroup` close includes accrued interest.
 
@@ -9,7 +9,7 @@ Goal: deliver the `icdm` member of the daily BSE debt archive to data-processing
 
 ## Gates
 
-Mirrored from the lead plan: G1 approved 2026-12-22; G2 pending; G3 pending. Revised 2026-12-22 after design review round 1 (selection text of LLD section 5 split per event; backfill start; release condition).
+Mirrored from the lead plan: G1 approved 2026-12-22; G2 approved 2026-12-22; G3 pending. Revised 2026-12-22 after design review round 1 (selection text of LLD section 5 split per event; backfill start; release condition).
 
 ## Tasks, in merge order
 
