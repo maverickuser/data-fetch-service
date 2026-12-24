@@ -1,6 +1,6 @@
 # Yield price basis (fetch part)
 
-Status: design approved at G2 (2026-12-22). Decision record: [0006](../../decisions/0006-deliver-bse-reported-trades.md).
+Status: completed (2026-12-24). Design approved at G2 (2026-12-22); R-FETCH and R-ICDM-BACKFILL have happened. Decision record: [0006](../../decisions/0006-deliver-bse-reported-trades.md).
 
 Goal: deliver the `icdm` member of the daily BSE debt archive to data-processing-service as its own event, `daily-icdm`, so that service can decide whether each bond's `fgroup` close includes accrued interest.
 
@@ -33,7 +33,9 @@ Mirrored from the lead plan: G1 approved 2026-12-22; G2 approved 2026-12-22; G3 
 
 | Task | Branch | PR | State |
 |---|---|---|---|
-| F-1 | `feat/yield-price-basis-daily-icdm` | pending | implemented locally |
+| F-1 | `feat/yield-price-basis-daily-icdm` | not recorded in the plan | merged (data-processing-service's task list records it as merged) |
+| F-1b | `fix/yield-price-basis-icdm-footer` | [#35](https://github.com/maverickuser/data-fetch-service/pull/35) | merged |
+| F-2 | `docs/yield-price-basis-fetch-close` | this PR | closes the plan |
 
 ## Task DAG and merge triggers
 
@@ -74,3 +76,5 @@ One PR at a time, squash, each rebased onto `main`; the fetch stack may merge as
 - 2026-12-22: G3 critic round 2 addressed: D-1c created blocked (skip path: merged with D-3a's PR URL); the fit-cap fallback applies in D-2a3 if its own run misses and in D-2b1 only if its own run misses; backfill end wording and design branch names aligned.
 - 2026-12-22: F-1 implemented on `feat/yield-price-basis-daily-icdm` (processing copies synced from `1dd2396`).
 - 2026-12-22: G3 approved by the owner with the recommended answers (every DPS and web merge deploys; D-2a2 and D-2a3 held until R-FETCH is done; R-FETCH waits for the dataset filter from D-1c or D-3a). Stale G2-pending status text corrected.
+- 2026-12-23: F-1b (#35) merged: `daily-icdm` runs had failed `ACQUISITION_FAILED` on the file's bare-quote `NOTE:-` footer; another Release (apply) was needed before the backfill.
+- 2026-12-24: R-FETCH (the owner's Release) and R-ICDM-BACKFILL have happened, per the lead plan's task list. The Release run, its date, the first scheduled run's result and the backfill's date range and run counts are not recorded in the plan. F-2 closes the plan.

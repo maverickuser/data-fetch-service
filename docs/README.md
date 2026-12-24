@@ -4,7 +4,7 @@
 - [Processor OpenAPI JSON](specs/data-processing-service-openapi.json) and [YAML](specs/data-processing-service-openapi.yaml): authoritative admission contract, API 1.0.0, copied from data-processing-service (see [processing-service copies](specs/processing-service-copies.md)).
 - [Status](plans/implementation-status.md): what is built, verified, and deployed.
 - [Active plans](plans/active/README.md): plans for changes that span several PRs. [Completed plans](plans/completed/data-fetch-service-implementation-plan.md): the original build plan and its per-PR descriptions, kept as history.
-- [yield-price-basis plan](plans/active/yield-price-basis.md): this repository's part of the yield price basis (decision 0006, the `daily-icdm` event); the cross-repository design is data-processing-service's [yield-price-basis HLD](https://github.com/maverickuser/data-processing-service/blob/main/docs/specs/yield-price-basis-hld.md).
+- [yield-price-basis plan](plans/completed/yield-price-basis.md): this repository's part of the yield price basis (decision 0006, the `daily-icdm` event); the cross-repository design is data-processing-service's [yield-price-basis HLD](https://github.com/maverickuser/data-processing-service/blob/main/docs/specs/yield-price-basis-hld.md).
 - [Tech debt](plans/tech-debt.md): known gaps no current PR fixes.
 - [Implementation context](plans/data-fetch-service-implementation-context-spec.md): supplied and pending inputs.
 - [Go standards](engineering/go-standards.md) and [review policy](engineering/pr-review.md): engineering gates. The package layering is enforced by `internal/architecture`.
