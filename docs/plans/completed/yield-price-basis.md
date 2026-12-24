@@ -33,7 +33,7 @@ Mirrored from the lead plan: G1 approved 2026-12-22; G2 approved 2026-12-22; G3 
 
 | Task | Branch | PR | State |
 |---|---|---|---|
-| F-1 | `feat/yield-price-basis-daily-icdm` | not recorded in the plan | merged (data-processing-service's task list records it as merged) |
+| F-1 | `feat/yield-price-basis-daily-icdm` | [#34](https://github.com/maverickuser/data-fetch-service/pull/34) | merged as `29797a7` |
 | F-1b | `fix/yield-price-basis-icdm-footer` | [#35](https://github.com/maverickuser/data-fetch-service/pull/35) | merged |
 | F-2 | `docs/yield-price-basis-fetch-close` | this PR | closes the plan |
 
@@ -77,4 +77,4 @@ One PR at a time, squash, each rebased onto `main`; the fetch stack may merge as
 - 2026-12-22: F-1 implemented on `feat/yield-price-basis-daily-icdm` (processing copies synced from `1dd2396`).
 - 2026-12-22: G3 approved by the owner with the recommended answers (every DPS and web merge deploys; D-2a2 and D-2a3 held until R-FETCH is done; R-FETCH waits for the dataset filter from D-1c or D-3a). Stale G2-pending status text corrected.
 - 2026-12-23: F-1b (#35) merged: `daily-icdm` runs had failed `ACQUISITION_FAILED` on the file's bare-quote `NOTE:-` footer; another Release (apply) was needed before the backfill.
-- 2026-12-24: R-FETCH (the owner's Release) and R-ICDM-BACKFILL have happened, per the lead plan's task list. The Release run, its date, the first scheduled run's result and the backfill's date range and run counts are not recorded in the plan. F-2 closes the plan.
+- 2026-12-24: R-FETCH done: Release runs `51138337195` (2026-12-22 18:37 UTC, commit `29797a7`, F-1) and `51297244557` (2026-12-23 09:24 UTC, commit `fa54f7a`, F-1b) each applied successfully. R-ICDM-BACKFILL has happened: the lead plan's 2026-12-23 entry records validation on the backfill runs' stored `icdm` files. The first scheduled run's outcome and the backfill's date range and run counts are not recorded. F-2 closes the plan.
